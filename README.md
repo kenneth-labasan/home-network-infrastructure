@@ -47,12 +47,14 @@ Both internet service providers were connected to a TP-Link ER605 router, while 
 
 The network followed a flat LAN architecture without dedicated VLAN segmentation.
 
+Wireless devices could connect through the TP-Link EAP610 access point or directly to either ISP router's wireless network as an alternative connection option.
+
 ### Network Topology
 
 ```mermaid
 flowchart TD
-    ISP1["ISP 1"]
-    ISP2["ISP 2"]
+    ISP1["ISP 1 - Converge"]
+    ISP2["ISP 2 - PLDT"]
 
     ISP1 --- R
     ISP2 --- R
@@ -60,18 +62,34 @@ flowchart TD
     R["TP-Link ER605<br/>Dual-WAN Failover"]
     R --- SW["TP-Link TL-SG108PE"]
 
-    subgraph LAN["Flat LAN"]
+    subgraph LAN["Flat LAN - No VLAN Segmentation"]
         AP["TP-Link EAP610 AX1800"]
         CAM["TP-Link VIGI C340"]
-        LAP["Laptop"]
+        LAP["Laptop 1"]
         PC["Desktop"]
+    end
+
+    subgraph WLAN["Wireless Client Devices"]
+        LAP2["Laptop 2"]
+        MAC["MacBook Neo"]
+        IPAD["iPad"]
+        IP1["iPhone 1"]
+        IP2["iPhone 2"]
+        AND1["Android 1"]
+        AND2["Android 2"]
     end
 
     SW --- AP
     SW --- CAM
     SW --- LAP
     SW --- PC
+
+    AP -.-|Wireless| WLAN
+    ISP1 -.-|Alternative Wi-Fi| WLAN
+    ISP2 -.-|Alternative Wi-Fi| WLAN
 ```
+
+*Solid lines represent wired connections. Dashed lines represent wireless connectivity.*
 
 ### Existing Configuration
 
