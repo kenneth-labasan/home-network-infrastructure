@@ -471,3 +471,125 @@ Associated wireless SSIDs with their respective VLANs and integrated wireless cl
 This implementation strengthened my understanding of how networking concepts translate from a simulated Cisco environment to physical networking equipment.
 
 It also provided practical experience in interpreting vendor-specific configuration interfaces, planning network architecture, assigning VLAN memberships, managing IP addressing, and troubleshooting connectivity.
+
+## Network Access Control
+
+### Access Control Design
+
+After implementing VLAN segmentation, I configured access control rules on the TP-Link ER605 to manage communication between internal networks.
+
+VLANs establish separate Layer 2 broadcast domains, while access control policies provide a mechanism for restricting routed traffic between network segments.
+
+The primary objective was to restrict Guest and IoT devices from accessing other internal networks while maintaining internet connectivity and required network services.
+
+### ACL Configuration
+
+Ten LAN-to-LAN access control rules were configured on the TP-Link ER605.
+
+| ID | Rule Name | Source VLAN | Destination VLAN | Policy |
+|---|---|---|---|---|
+| 1 | Deny_Guest_to_Management | 40 - Guest | 10 - Management | Block |
+| 2 | Deny_Guest_to_Servers | 40 - Guest | 20 - Servers | Block |
+| 3 | Deny_Guest_to_IoT | 40 - Guest | 30 - IoT | Block |
+| 4 | Deny_Guest_to_HomeUsers | 40 - Guest | 50 - HomeUsers | Block |
+| 5 | Deny_IoT_to_Management | 30 - IoT | 10 - Management | Block |
+| 6 | Deny_IoT_to_Servers | 30 - IoT | 20 - Servers | Block |
+| 7 | Deny_IoT_to_HomeUsers | 30 - IoT | 50 - HomeUsers | Block |
+| 8 | Deny_IoT_to_Guest | 30 - IoT | 40 - Guest | Block |
+| 9 | Deny_Guest_to_LAN | 40 - Guest | 1 - LAN | Block |
+| 10 | Deny_IoT_to_LAN | 30 - IoT | 1 - LAN | Block |
+
+All ten ACL rules share the following configuration:
+
+| Parameter | Configuration |
+|---|---|
+| Policy | Block |
+| Protocols | ALL |
+| Direction | LAN-to-LAN |
+| Effective Time | Any |
+
+![ER605 Access Control Configuration](assets/configuration/er605-acl-config.png)
+
+*Figure 7. Configured LAN-to-LAN access control rules on the TP-Link ER605.*
+
+### Access Control Policy Matrix
+
+| Source / Destination | VLAN 1 | VLAN 10 | VLAN 20 | VLAN 30 | VLAN 40 | VLAN 50 |
+|---|---|---|---|---|---|---|
+| VLAN 1 - LAN | N/A | — | — | — | — | — |
+| VLAN 10 - Management | — | N/A | — | — | — | — |
+| VLAN 20 - Servers | — | — | N/A | — | — | — |
+| VLAN 30 - IoT | Block | Block | Block | N/A | Block | Block |
+| VLAN 40 - Guest | Block | Block | Block | Block | N/A | Block |
+| VLAN 50 - HomeUsers | — | — | — | — | — | N/A |
+
+**Legend:**
+- Block: Explicit ACL restriction.
+- — : No explicit block rule in the documented ACL configuration.
+- N/A: Communication within the same VLAN is outside the scope of these LAN-to-LAN ACL rules.
+
+### Security Design Rationale
+
+The access control configuration was designed to:
+
+- Restrict Guest devices from accessing other internal VLAN networks.
+- Restrict IoT devices from initiating communication with other internal VLAN networks.
+- Protect infrastructure management interfaces and home lab services from unnecessary access.
+- Reduce unauthorized communication between network segments.
+- Maintain required internet connectivity and legitimate network services.
+
+### Access Control Review and Improvement
+
+The initial access control configuration consisted of six deny rules.
+
+During a subsequent review, I identified four additional communication paths that were not explicitly restricted:
+
+- IoT to HomeUsers.
+- IoT to Guest.
+- Guest to VLAN 1.
+- IoT to VLAN 1.
+
+I expanded the ACL configuration from six to ten rules to address these gaps.
+
+During configuration verification, I identified that the IoT-to-Guest rule had been assigned an Allow policy instead of Block. I corrected the policy and reviewed all ten rules against the intended access control requirements.
+
+This review reinforced the importance of verifying actual rule parameters rather than relying solely on descriptive rule names.
+
+### Post-Configuration Service Verification
+
+After implementing the additional ACL rules, I performed connectivity checks to determine whether the changes affected existing network services.
+
+| Test | Result |
+|---|---|
+| CCTV live viewing from HomeUsers using VIGI PC Client | Pass |
+| Internet connectivity from HomeUsers | Pass |
+| Internet connectivity from Guest-WiFi | Pass |
+| Internet connectivity from IoT Wi-Fi | Pass |
+| ER605 management access from HomeUsers | Pass |
+| TL-SG108PE management access from HomeUsers | Pass |
+| EAP610 management access from HomeUsers | Pass |
+
+All seven service connectivity checks passed following the ACL update.
+
+The VIGI C340 camera remained accessible through VIGI PC Client from the HomeUsers network despite the additional IoT-to-HomeUsers block rule.
+
+### Access Control Considerations
+
+The ER605 LAN isolation feature remains disabled. Individual ACL rules are used to implement selective inter-network traffic restrictions.
+
+The Guest Network feature is also enabled on the EAP610 Guest-WiFi SSID, providing an additional access restriction mechanism at the wireless access point.
+
+The configured ER605 LAN-to-LAN ACL rules do not control communication between clients within the same LAN.
+
+Devices connected directly to either ISP router operate outside the ER605-managed VLAN architecture and its inter-VLAN access control policies.
+
+### Verification Status
+
+- ACL configuration review: 10 of 10 rules match the intended policy.
+- Post-configuration service connectivity: 7 of 7 checks passed.
+- Comprehensive ACL restriction testing: Pending.
+
+The successful service connectivity checks demonstrate that the tested network services remained operational following the configuration changes.
+
+However, these results do not independently establish that every configured traffic restriction is enforced. Detailed source-to-destination restriction testing is documented separately under Testing and Validation.
+
