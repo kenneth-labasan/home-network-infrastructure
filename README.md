@@ -351,3 +351,69 @@ The PVID assignments complement the tagged and untagged VLAN membership configur
 Ports 2 and 4 are configured to carry multiple VLANs. The remaining ports have individual untagged VLAN assignments.
 
 This configuration demonstrates the practical application of IEEE 802.1Q tagging, VLAN membership, PVID assignment, and logical network segmentation using physical networking equipment.
+
+### Wireless Network Segmentation
+
+I extended the VLAN-based network architecture to wireless connectivity by configuring multiple SSIDs on the TP-Link EAP610 AX1800 access point.
+
+Each SSID is associated with a dedicated VLAN based on its intended purpose, allowing wireless clients to obtain IP addresses from their corresponding DHCP networks.
+
+#### SSID-to-VLAN Mapping
+
+| SSID | VLAN ID | Network | Frequency Band | Security Mode | Guest Network |
+|---|---|---|---|---|---|
+| AP-2F-Room | 50 | HomeUsers | 2.4 GHz / 5 GHz | WPA-Personal | Disabled |
+| IoT | 30 | IoT | 2.4 GHz | WPA-Personal | Disabled |
+| Guest-WiFi | 40 | Guest | 2.4 GHz / 5 GHz | WPA-Personal | Enabled |
+
+The HomeUsers and Guest networks are available on both 2.4 GHz and 5 GHz frequency bands, while the IoT network is configured on 2.4 GHz.
+
+The Guest Network feature is enabled specifically for the Guest-WiFi SSID.
+
+![EAP610 SSID VLAN Mapping](assets/configuration/eap610-ssid-vlan-mapping.png)
+
+*Figure 4. Configured SSID-to-VLAN mappings across the 2.4 GHz and 5 GHz frequency bands.*
+
+<details>
+<summary>View additional wireless configuration evidence</summary>
+
+![EAP610 2.4 GHz Configuration](assets/configuration/eap610-ssid-2.4ghz.png)
+
+*Figure 5. Configured 2.4 GHz wireless networks.*
+
+![EAP610 5 GHz Configuration](assets/configuration/eap610-ssid-5ghz.png)
+
+*Figure 6. Configured 5 GHz wireless networks.*
+
+</details>
+
+#### Access Point Uplink Configuration
+
+The EAP610 is connected to Port 2 of the TL-SG108PE switch through a single Ethernet cable that provides both data connectivity and Power over Ethernet (PoE).
+
+| Configuration | Assigned Value |
+|---|---|
+| Switch Port | Port 2 |
+| Untagged VLAN | VLAN 10 |
+| Tagged VLANs | VLANs 30, 40, 50 |
+| PVID | 10 |
+| Management Network | 192.168.10.0/28 |
+| Management IP Address | 192.168.10.3 |
+| Power Source | PoE |
+
+The access point's management traffic uses VLAN 10, while wireless client traffic is associated with VLANs 30, 40, and 50 according to the connected SSID.
+
+This design allows multiple logically separated wireless networks to operate through a single physical access point and Ethernet uplink.
+
+#### Alternative ISP Wireless Connectivity
+
+Both ISP routers maintain independent wireless networks outside the ER605-managed VLAN architecture.
+
+| SSID | Provider | Network/CIDR | Purpose |
+|---|---|---|---|
+| Home-WiFi-1 | Converge | 192.168.0.0/28 | Alternative connectivity |
+| Home-WiFi-2 | PLDT | 192.168.0.16/28 | Alternative connectivity |
+
+These wireless networks provide manual fallback connectivity when the downstream network infrastructure is unavailable, provided the ISP equipment and internet service remain operational.
+
+Devices connected directly to either ISP router operate outside the ER605-managed VLAN architecture and its inter-VLAN access control policies.
