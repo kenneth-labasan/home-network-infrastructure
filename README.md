@@ -25,11 +25,25 @@ This project focuses on network architecture, design decisions, practical implem
 
 ## Technologies and Skills
 
-**Networking:** VLANs, IPv4 subnetting, LAN configuration, DHCP, ACLs, dual WAN, wireless networking, PoE and network segmentation.
+**Networking:** VLANs, IPv4 subnetting, LAN configuration, DHCP, ACLs, dual-WAN failover, wireless networking, PoE, and network segmentation.
 
-**Physical equipment:** TP-Link ER605, TL-SG108PE, EAP610 AX1800, VIGI C340 and Dell OptiPlex 3090.
+**Network Infrastructure:**
+- TP-Link ER605 — Dual-WAN Router
+- TP-Link TL-SG108PE — Managed PoE Switch
+- TP-Link EAP610 AX1800 — Wireless Access Point
 
-**Configuration environments:** TP-Link GUI and Cisco IOS CLI through Cisco Packet Tracer practice.
+**Server Hardware:**
+- Dell OptiPlex 3090 — Home Lab Server
+
+**End Devices:**
+- TP-Link VIGI C340 — IP Surveillance Camera
+- Desktop computers and laptops
+- Smartphones and tablets
+
+**Configuration Environments:**
+- TP-Link GUI — Physical network implementation
+- Cisco IOS CLI — Cisco Packet Tracer practice
+
 
 ## Project Scope
 
