@@ -417,3 +417,57 @@ Both ISP routers maintain independent wireless networks outside the ER605-manage
 These wireless networks provide manual fallback connectivity when the downstream network infrastructure is unavailable, provided the ISP equipment and internet service remain operational.
 
 Devices connected directly to either ISP router operate outside the ER605-managed VLAN architecture and its inter-VLAN access control policies.
+
+## Practical Application of CCNA Concepts
+
+During my CCNA preparation, I practiced networking concepts using Cisco IOS CLI in Cisco Packet Tracer.
+
+I applied these concepts to my physical home network using TP-Link's graphical management interfaces. Although the configuration methods differ between vendors, the underlying networking principles remain applicable.
+
+### Cisco IOS CLI vs. TP-Link GUI
+
+| Networking Concept | Cisco IOS Practice | TP-Link Implementation |
+|---|---|---|
+| VLAN Creation | `vlan` and `name` commands | 802.1Q VLAN configuration |
+| Access Port Assignment | `switchport mode access` and `switchport access vlan` | Untagged VLAN membership and PVID |
+| Trunk Configuration | `switchport mode trunk` | Multi-VLAN uplink configuration |
+| Allowed VLANs | `switchport trunk allowed vlan` | Tagged and untagged VLAN membership |
+| Native VLAN | `switchport trunk native vlan` | Untagged VLAN membership and corresponding PVID |
+| IPv4 Subnetting | IPv4 address and subnet mask allocation | Subnet planning for dedicated LAN networks |
+| Inter-VLAN Routing | Router subinterfaces or Layer 3 interfaces | ER605 VLAN-associated LAN interfaces |
+| DHCP | DHCP pool configuration | ER605 DHCP server configuration |
+| Access Control | Cisco IOS ACL configuration | ER605 access control rules |
+
+The comparison represents equivalent networking concepts rather than identical configuration methods.
+
+### Practical Skills Applied
+
+#### VLAN Segmentation
+
+Applied VLAN concepts to separate infrastructure management, servers, IoT devices, guests, and home users into dedicated logical networks.
+
+#### IPv4 Subnetting
+
+Applied subnet capacity planning to allocate appropriately sized IPv4 networks based on device requirements and potential expansion.
+
+#### LAN Configuration and Inter-VLAN Routing
+
+Configured dedicated LAN networks on the ER605, assigning gateway addresses and subnet masks to their corresponding VLANs.
+
+#### DHCP
+
+Configured DHCP address pools for automatic client addressing and DHCP reservations for selected infrastructure devices.
+
+#### Access Control
+
+Applied ACL concepts to restrict communication from selected network segments to other internal networks.
+
+#### Wireless VLAN Mapping
+
+Associated wireless SSIDs with their respective VLANs and integrated wireless client traffic with the existing 802.1Q switching infrastructure.
+
+### Technical Development
+
+This implementation strengthened my understanding of how networking concepts translate from a simulated Cisco environment to physical networking equipment.
+
+It also provided practical experience in interpreting vendor-specific configuration interfaces, planning network architecture, assigning VLAN memberships, managing IP addressing, and troubleshooting connectivity.
