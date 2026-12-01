@@ -123,3 +123,91 @@ Although the original network met my basic connectivity requirements, it had sev
 - Limited ability to implement granular inter-VLAN access control.
 
 These limitations motivated me to redesign the network by applying the networking concepts I acquired during my CCNA studies.
+
+## Redesigned Network Architecture — After CCNA
+
+### Network Overview
+
+Following my CCNA studies and certification, I redesigned my existing home network to apply networking concepts in a physical environment.
+
+The redesigned architecture transitions from a flat LAN to a VLAN-based network, logically separating devices according to their functions and network access requirements.
+
+The existing TP-Link ER605 and TL-SG108PE were retained, while the network configuration was expanded to incorporate VLAN segmentation, IPv4 subnetting, dedicated LANs, DHCP, ACLs, and wireless network segmentation.
+
+The dual-WAN infrastructure was retained to support internet redundancy.
+
+### Network Topology
+
+```mermaid
+flowchart TD
+    ISP1["ISP 1 - Converge<br/>Home-WiFi-1"]
+    ISP2["ISP 2 - PLDT<br/>Home-WiFi-2"]
+
+    ISP1 --- R
+    ISP2 --- R
+
+    subgraph INFRA["VLAN 1 - Network Infrastructure"]
+        R["TP-Link ER605<br/>Dual-WAN Router"]
+        SW["TP-Link TL-SG108PE<br/>PoE Switch"]
+        AP["TP-Link EAP610 AX1800<br/>Access Point"]
+
+        R --- SW
+        SW ---|PoE| AP
+    end
+
+    subgraph SERVER["VLAN 20 - Home Lab"]
+        SRV["Dell OptiPlex 3090<br/>Home Lab Server"]
+    end
+
+    subgraph IOT["VLAN 30 - CCTV and IoT"]
+        CAM["TP-Link VIGI C340"]
+        FUTURE["Future IoT Devices"]
+    end
+
+    subgraph GUEST["VLAN 40 - Guest Network"]
+        G["Guest Devices"]
+    end
+
+    subgraph USER["VLAN 50 - Personal Devices"]
+        LAP1["Laptop 1"]
+        PC["Desktop PC"]
+
+        subgraph WLAN["Wireless Devices"]
+            LAP2["Laptop 2"]
+            MAC["MacBook Neo"]
+            IPAD["iPad"]
+            IP1["iPhone 1"]
+            IP2["iPhone 2"]
+            AND1["Android 1"]
+            AND2["Android 2"]
+        end
+    end
+
+    SW --- SRV
+    SW ---|PoE| CAM
+    SW --- LAP1
+    SW --- PC
+
+    AP -.-|AP-2F-Room| WLAN
+    AP -.-|Guest-WiFi| G
+    AP -.-|IoT - Planned| FUTURE
+
+    ISP1 -.-|Alternative Wi-Fi| WLAN
+    ISP2 -.-|Alternative Wi-Fi| WLAN
+```
+
+*Solid lines represent wired connections, while dashed lines represent wireless connectivity. VLAN groups represent logical network membership.*
+
+**Design Note:** Wireless devices connected directly to Home-WiFi-1 or Home-WiFi-2 operate outside the intended VLAN 50 connection path and may bypass the ER605-managed inter-VLAN access policies.
+
+### Architectural Improvements
+
+- Transitioned from a flat LAN to a VLAN-based network architecture.
+- Organized network devices into dedicated logical segments.
+- Established dedicated IP addressing and LAN configurations.
+- Integrated DHCP for automatic IP address assignment.
+- Applied ACLs to control communication between network segments.
+- Extended VLAN segmentation to wireless connectivity through dedicated SSIDs.
+- Retained the existing dual-WAN infrastructure.
+- Established dedicated network segments for home lab services, surveillance, guests, and personal devices.
+- Reserved a network segment for future IoT expansion.
