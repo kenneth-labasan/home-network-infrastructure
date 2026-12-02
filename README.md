@@ -472,6 +472,7 @@ This implementation strengthened my understanding of how networking concepts tra
 
 It also provided practical experience in interpreting vendor-specific configuration interfaces, planning network architecture, assigning VLAN memberships, managing IP addressing, and troubleshooting connectivity.
 
+
 ## Network Access Control
 
 ### Access Control Design
@@ -484,33 +485,37 @@ The primary objective was to restrict Guest and IoT devices from accessing other
 
 ### ACL Configuration
 
-Ten LAN-to-LAN access control rules were configured on the TP-Link ER605.
+A total of twelve LAN-to-LAN access control rules were configured on the TP-Link ER605, consisting of ten inter-VLAN restrictions and two router management restrictions.
 
-| ID | Rule Name | Source VLAN | Destination VLAN | Policy |
-|---|---|---|---|---|
-| 1 | Deny_Guest_to_Management | 40 - Guest | 10 - Management | Block |
-| 2 | Deny_Guest_to_Servers | 40 - Guest | 20 - Servers | Block |
-| 3 | Deny_Guest_to_IoT | 40 - Guest | 30 - IoT | Block |
-| 4 | Deny_Guest_to_HomeUsers | 40 - Guest | 50 - HomeUsers | Block |
-| 5 | Deny_IoT_to_Management | 30 - IoT | 10 - Management | Block |
-| 6 | Deny_IoT_to_Servers | 30 - IoT | 20 - Servers | Block |
-| 7 | Deny_IoT_to_HomeUsers | 30 - IoT | 50 - HomeUsers | Block |
-| 8 | Deny_IoT_to_Guest | 30 - IoT | 40 - Guest | Block |
-| 9 | Deny_Guest_to_LAN | 40 - Guest | 1 - LAN | Block |
-| 10 | Deny_IoT_to_LAN | 30 - IoT | 1 - LAN | Block |
+| ID | Rule Name | Source VLAN | Destination | Protocols | Policy |
+|---|---|---|---|---|---|
+| 1 | Deny_Guest_to_Management | 40 - Guest | 10 - Management | ALL | Block |
+| 2 | Deny_Guest_to_Servers | 40 - Guest | 20 - Servers | ALL | Block |
+| 3 | Deny_Guest_to_IoT | 40 - Guest | 30 - IoT | ALL | Block |
+| 4 | Deny_Guest_to_HomeUsers | 40 - Guest | 50 - HomeUsers | ALL | Block |
+| 5 | Deny_IoT_to_Management | 30 - IoT | 10 - Management | ALL | Block |
+| 6 | Deny_IoT_to_Servers | 30 - IoT | 20 - Servers | ALL | Block |
+| 7 | Deny_IoT_to_HomeUsers | 30 - IoT | 50 - HomeUsers | ALL | Block |
+| 8 | Deny_IoT_to_Guest | 30 - IoT | 40 - Guest | ALL | Block |
+| 9 | Deny_Guest_to_LAN | 40 - Guest | 1 - LAN | ALL | Block |
+| 10 | Deny_IoT_to_LAN | 30 - IoT | 1 - LAN | ALL | Block |
+| 11 | Deny_IoT_to_RouterManagement1 | 30 - IoT | Me (Router) | HTTP | Block |
+| 12 | Deny_IoT_to_RouterManagement2 | 30 - IoT | Me (Router) | HTTPS | Block |
 
-All ten ACL rules share the following configuration:
+All twelve ACL rules share the following configuration:
 
 | Parameter | Configuration |
 |---|---|
 | Policy | Block |
-| Protocols | ALL |
+| IP Type | IPv4 |
 | Direction | LAN-to-LAN |
 | Effective Time | Any |
 
+The ten inter-VLAN restrictions apply to all protocols, while the two router management restrictions specifically target HTTP and HTTPS traffic.
+
 ![ER605 Access Control Configuration](assets/configuration/er605-acl-config.png)
 
-*Figure 7. Configured LAN-to-LAN access control rules on the TP-Link ER605.*
+*Figure 7. Final LAN-to-LAN access control configuration containing twelve ACL rules on the TP-Link ER605.*
 
 ### Access Control Policy Matrix
 
@@ -528,6 +533,8 @@ All ten ACL rules share the following configuration:
 - — : No explicit block rule in the documented ACL configuration.
 - N/A: Communication within the same VLAN is outside the scope of these LAN-to-LAN ACL rules.
 
+The matrix represents the configured inter-VLAN restrictions. Router-local management restrictions are addressed separately because access to the router's own services differs from forwarded traffic between VLAN networks.
+
 ### Security Design Rationale
 
 The access control configuration was designed to:
@@ -535,6 +542,7 @@ The access control configuration was designed to:
 - Restrict Guest devices from accessing other internal VLAN networks.
 - Restrict IoT devices from initiating communication with other internal VLAN networks.
 - Protect infrastructure management interfaces and home lab services from unnecessary access.
+- Restrict IoT access to the ER605 HTTP and HTTPS management services.
 - Reduce unauthorized communication between network segments.
 - Maintain required internet connectivity and legitimate network services.
 
@@ -542,22 +550,62 @@ The access control configuration was designed to:
 
 The initial access control configuration consisted of six deny rules.
 
-During a subsequent review, I identified four additional communication paths that were not explicitly restricted:
-
-- IoT to HomeUsers.
-- IoT to Guest.
-- Guest to VLAN 1.
-- IoT to VLAN 1.
-
-I expanded the ACL configuration from six to ten rules to address these gaps.
+During a subsequent review, I identified additional communication paths that were not explicitly restricted. I expanded the ACL configuration from six to ten rules to address these gaps.
 
 During configuration verification, I identified that the IoT-to-Guest rule had been assigned an Allow policy instead of Block. I corrected the policy and reviewed all ten rules against the intended access control requirements.
 
 This review reinforced the importance of verifying actual rule parameters rather than relying solely on descriptive rule names.
 
+#### Router Management Access Restriction
+
+During further access control validation, I discovered that a device connected to the IoT network could still establish an HTTPS connection to the ER605 management IP address despite the existing IoT-to-Management restriction.
+
+This demonstrated the need to distinguish access to the router's own management services from traffic forwarded between internal VLAN networks.
+
+To address this issue, I configured two additional ACL rules using the built-in IP group `Me` as the destination.
+
+| Source | Destination | Protocol | Destination Port | Policy |
+|---|---|---|---|---|
+| IoT | Me (Router) | HTTP | TCP 80 | Block |
+| IoT | Me (Router) | HTTPS | TCP 443 | Block |
+
+Subsequent validation confirmed that the tested HTTP and HTTPS services were no longer reachable from the IoT network.
+
+I also verified that DHCP address allocation, gateway ICMP connectivity, and external HTTPS connectivity remained operational following the additional restrictions.
+
+The final ACL configuration was expanded from ten to twelve rules.
+
+#### Connection State Configuration Review
+
+I reviewed the connection state configuration of the `Deny_IoT_to_HomeUsers` ACL rule to assess its behavior in relation to legitimate return traffic.
+
+| Connection State | Configuration |
+|---|---|
+| New | Selected |
+| Established | Selected |
+| Invalid | Selected |
+| Related | Selected |
+
+<details>
+<summary>View connection state configuration</summary>
+
+![ER605 Connection State Configuration](assets/configuration/er605-stateful-acl-config.png)
+
+*Connection state settings of the IoT-to-HomeUsers ACL rule.*
+
+</details>
+
+Connectivity testing confirmed that HomeUsers devices could establish HTTP and HTTPS connections to the CCTV camera in VLAN 30, while ICMP requests initiated from the IoT network toward a tested HomeUsers endpoint were unsuccessful.
+
+These observations were consistent with the intended directional access policy and stateful traffic handling.
+
+I retained the existing connection state configuration without modification because the tested services remained accessible from HomeUsers.
+
+The individual behavior of every connection state was not independently validated.
+
 ### Post-Configuration Service Verification
 
-After implementing the additional ACL rules, I performed connectivity checks to determine whether the changes affected existing network services.
+After expanding the ACL configuration from six to ten rules, I performed connectivity checks to determine whether the changes affected existing network services.
 
 | Test | Result |
 |---|---|
@@ -569,27 +617,315 @@ After implementing the additional ACL rules, I performed connectivity checks to 
 | TL-SG108PE management access from HomeUsers | Pass |
 | EAP610 management access from HomeUsers | Pass |
 
-All seven service connectivity checks passed following the ACL update.
+All seven initial service connectivity checks passed following the ACL update.
 
-The VIGI C340 camera remained accessible through VIGI PC Client from the HomeUsers network despite the additional IoT-to-HomeUsers block rule.
+The VIGI C340 camera remained accessible through VIGI PC Client from the HomeUsers network despite the IoT-to-HomeUsers block rule.
+
+Following the addition of the router management restrictions, further connectivity tests confirmed that IoT DHCP and external HTTPS connectivity remained operational.
+
+Additional testing also confirmed that the selected infrastructure management services and Proxmox management interface remained accessible from HomeUsers.
+
+Detailed connectivity and restriction test results are documented separately under Testing and Validation.
 
 ### Access Control Considerations
 
 The ER605 LAN isolation feature remains disabled. Individual ACL rules are used to implement selective inter-network traffic restrictions.
 
-The Guest Network feature is also enabled on the EAP610 Guest-WiFi SSID, providing an additional access restriction mechanism at the wireless access point.
+The Guest Network feature is also enabled on the EAP610 Guest-WiFi SSID on both 2.4 GHz and 5 GHz frequency bands, providing an additional access restriction mechanism at the wireless access point.
 
-The configured ER605 LAN-to-LAN ACL rules do not control communication between clients within the same LAN.
+This configuration implements a layered security approach through VLAN segmentation, gateway ACLs, and wireless guest restrictions.
+
+The combined security configuration may affect the ability to independently determine whether certain Guest network restrictions are enforced by the ER605, the EAP610, or both.
+
+The configured ER605 LAN-to-LAN ACL rules do not control communication between clients within the same VLAN.
 
 Devices connected directly to either ISP router operate outside the ER605-managed VLAN architecture and its inter-VLAN access control policies.
 
+The documented ACL configuration applies to IPv4 traffic. IPv6 access control enforcement was not validated.
+
 ### Verification Status
 
-- ACL configuration review: 10 of 10 rules match the intended policy.
-- Post-configuration service connectivity: 7 of 7 checks passed.
-- Comprehensive ACL restriction testing: Pending.
+- Final ACL configuration: Twelve rules configured.
+- Initial post-configuration service connectivity: 7 of 7 checks passed.
+- Router management access restrictions: Tested.
+- Inter-VLAN restriction paths: 10 of 10 tested.
+- Inter-VLAN restriction validation: Nine passed and one inconclusive.
+- Connection state configuration: Reviewed for the IoT-to-HomeUsers rule.
+- Temporary endpoint firewall rule: Removed and removal verified after testing.
 
-The successful service connectivity checks demonstrate that the tested network services remained operational following the configuration changes.
+All ten inter-VLAN restriction tests produced unsuccessful connection attempts from the restricted source networks.
 
-However, these results do not independently establish that every configured traffic restriction is enforced. Detailed source-to-destination restriction testing is documented separately under Testing and Validation.
+However, the IoT-to-Guest restriction test was classified as inconclusive because a successful destination connectivity baseline could not be established.
 
+Guest-origin restrictions were tested under the combined ER605 ACL and EAP610 Guest Network configuration. The individual contribution of each security mechanism was not independently established.
+
+These results demonstrate the observed access control behavior for the selected endpoints and protocols rather than comprehensive isolation across all possible traffic types.
+
+Detailed source-to-destination restriction tests, supporting evidence, and validation limitations are documented separately under Testing and Validation.
+
+## Testing and Validation
+
+### Validation Approach
+
+Following the network redesign, I performed connectivity and configuration validation to determine whether the implemented network operated according to its intended design.
+
+The validation process focused on:
+
+- Dual-WAN failover and failback.
+- DHCP address allocation.
+- Wired VLAN connectivity.
+- Wireless SSID-to-VLAN mapping.
+- IP surveillance camera connectivity.
+- Infrastructure management accessibility.
+- Access control enforcement.
+
+The following sections distinguish completed tests from additional validation requirements.
+
+### Dual-WAN Failover and Failback
+
+I tested the dual-WAN configuration to verify that the ER605 could transition from the primary internet connection to the backup connection and return to the primary connection after recovery.
+
+Converge was configured as the primary WAN connection, while PLDT was designated as the backup connection.
+
+I used the Windows traceroute command to observe changes in the outbound network path.
+
+```powershell
+tracert youtube.com
+```
+
+| Test Scenario | Expected WAN Path | Observed WAN Path | Result |
+|---|---|---|---|
+| Primary WAN available | Converge | Converge | Pass |
+| Primary WAN unavailable | PLDT | PLDT | Pass |
+| Primary WAN restored | Converge | Converge | Pass |
+
+The changes in the observed second hop demonstrated that the outbound network path transitioned between the two ISP connections.
+
+The test was also repeated with the client connected through the TL-SG108PE switch to verify failover behavior within the downstream network infrastructure.
+
+<!-- Insert WAN failover and failback validation evidence here -->
+
+The tests confirmed the observed WAN path changes but did not measure failover duration, packet loss, or existing session continuity.
+
+### DHCP and Wired VLAN Validation
+
+I performed wired connectivity tests to verify that endpoint devices received IPv4 configurations corresponding to their assigned switch port VLANs.
+
+A Windows computer was used to validate DHCP address allocation on the HomeUsers and Servers networks.
+
+The following commands were used for DHCP lease management and configuration verification:
+
+```powershell
+ipconfig /release
+ipconfig /renew
+ipconfig /all
+```
+
+#### Test Results
+
+| Test ID | Network | Assigned IPv4 Address | Subnet Mask | Default Gateway | DHCP Server | Result |
+|---|---|---|---|---|---|---|
+| DHCP-01 | VLAN 50 - HomeUsers | 10.10.50.3 | 255.255.255.240 | 10.10.50.1 | 10.10.50.1 | Pass |
+| DHCP-02 | VLAN 20 - Servers | 10.10.20.6 | 255.255.255.224 | 10.10.20.1 | 10.10.20.1 | Pass |
+
+#### DHCP-01 — HomeUsers Network
+
+The wired Windows computer received an IPv4 address of 10.10.50.3/28 from the ER605 DHCP server.
+
+The assigned IPv4 address, subnet mask, default gateway, and DHCP server address matched the intended VLAN 50 addressing configuration.
+
+![HomeUsers Wired DHCP Validation](assets/validation/dhcp-wired-vlan50.png)
+
+*Figure 11. Successful DHCP address allocation on VLAN 50.*
+
+#### DHCP-02 — Servers Network
+
+The Windows computer was connected to the switch port assigned to VLAN 20.
+
+I released the previous DHCP lease and renewed the network configuration. The computer successfully received an IPv4 address of 10.10.20.6/27.
+
+The assigned IPv4 address, subnet mask, default gateway, and DHCP server address matched the intended Servers network configuration.
+
+![Servers Wired DHCP Validation](assets/validation/dhcp-wired-vlan20.png)
+
+*Figure 12. Successful DHCP address allocation on VLAN 20.*
+
+#### DNS Configuration Observations
+
+| Network | DNS Servers Received |
+|---|---|
+| VLAN 50 - HomeUsers | 1.1.1.1, 8.8.8.8 |
+| VLAN 20 - Servers | 10.10.20.1 |
+
+The tested networks provided different DNS server settings through DHCP.
+
+#### Validation Outcome
+
+Both wired VLAN validation tests passed.
+
+The observed address assignments were consistent with the configured 802.1Q VLAN membership, PVID assignments, IPv4 subnet allocation, and DHCP settings.
+
+Earlier implementation testing also confirmed DHCP-based addressing on both ISP-side networks and the temporary VLAN 1 network.
+
+These results verify DHCP address allocation on the tested connections but do not independently establish inter-VLAN traffic isolation or the behavior of every switch port.
+
+### Wireless VLAN Validation
+
+I performed wireless connectivity tests to verify that each configured EAP610 SSID provided IPv4 addressing corresponding to its assigned VLAN.
+
+The same Windows computer was connected individually to each wireless network while its Ethernet connection remained disconnected.
+
+The following commands were used to verify wireless association and DHCP configuration:
+
+```powershell
+netsh wlan show interfaces
+ipconfig /all
+```
+
+#### Test Results
+
+| Test ID | SSID | VLAN | Assigned IPv4 Address | Subnet Mask | Default Gateway | DHCP Server | Result |
+|---|---|---|---|---|---|---|---|
+| WLAN-01 | AP-2F-Room | 50 | 10.10.50.10 | 255.255.255.240 | 10.10.50.1 | 10.10.50.1 | Pass |
+| WLAN-02 | Guest-WiFi | 40 | 192.168.40.2 | 255.255.255.224 | 192.168.40.1 | 192.168.40.1 | Pass |
+| WLAN-03 | IoT | 30 | 172.16.30.3 | 255.255.255.240 | 172.16.30.1 | 172.16.30.1 | Pass |
+
+#### WLAN-01 — HomeUsers Wireless Network
+
+The Windows computer successfully connected to the AP-2F-Room SSID using the 5 GHz frequency band.
+
+The client received an IPv4 address of 10.10.50.10/28, confirming that the wireless connection received addressing corresponding to VLAN 50.
+
+<details>
+<summary>View WLAN-01 validation evidence</summary>
+
+![HomeUsers Wireless Connection](assets/validation/wlan-vlan50-connection.png)
+
+*Figure 13. Successful wireless association with AP-2F-Room.*
+
+![HomeUsers Wireless DHCP Validation](assets/validation/dhcp-wireless-vlan50.png)
+
+*Figure 14. DHCP configuration corresponding to VLAN 50.*
+
+</details>
+
+#### WLAN-02 — Guest Wireless Network
+
+The Windows computer successfully connected to the Guest-WiFi SSID using the 5 GHz frequency band.
+
+The client received an IPv4 address of 192.168.40.2/27, confirming that the wireless connection received addressing corresponding to VLAN 40.
+
+<details>
+<summary>View WLAN-02 validation evidence</summary>
+
+![Guest Wireless Connection](assets/validation/wlan-vlan40-connection.png)
+
+*Figure 15. Successful wireless association with Guest-WiFi.*
+
+![Guest Wireless DHCP Validation](assets/validation/dhcp-wireless-vlan40.png)
+
+*Figure 16. DHCP configuration corresponding to VLAN 40.*
+
+</details>
+
+#### WLAN-03 — IoT Wireless Network
+
+The Windows computer successfully connected to the IoT SSID using the 2.4 GHz frequency band.
+
+The client received an IPv4 address of 172.16.30.3/28, confirming that the wireless connection received addressing corresponding to VLAN 30.
+
+<details>
+<summary>View WLAN-03 validation evidence</summary>
+
+![IoT Wireless Connection](assets/validation/wlan-vlan30-connection.png)
+
+*Figure 17. Successful wireless association with the IoT SSID.*
+
+![IoT Wireless DHCP Validation](assets/validation/dhcp-wireless-vlan30.png)
+
+*Figure 18. DHCP configuration corresponding to VLAN 30.*
+
+</details>
+
+#### Wireless Connection Observations
+
+| Parameter | AP-2F-Room | Guest-WiFi | IoT |
+|---|---|---|---|
+| Observed Frequency Band | 5 GHz | 5 GHz | 2.4 GHz |
+| Wireless Standard | 802.11ax | 802.11ax | 802.11ax |
+| Channel | 161 | 161 | 6 |
+| Authentication | WPA2-Personal | WPA2-Personal | WPA2-Personal |
+| Encryption Cipher | CCMP | CCMP | CCMP |
+| DNS Servers | 1.1.1.1, 8.8.8.8 | 1.1.1.1, 8.8.8.8 | 1.1.1.1, 8.8.8.8 |
+
+#### Validation Outcome
+
+All three wireless VLAN validation scenarios passed.
+
+The observed IPv4 configurations were consistent with the configured SSID-to-VLAN mappings, IEEE 802.1Q switch uplink configuration, IPv4 subnet allocation, and DHCP services.
+
+The HomeUsers wired and wireless tests also confirmed that clients using different physical connection methods received addressing from the same intended VLAN 50 network.
+
+#### Testing Limitations
+
+The tests verified wireless association and DHCP address allocation on the observed frequency bands.
+
+The results do not independently establish inter-VLAN access control enforcement, wireless client isolation, coverage throughout the property, or measured wireless throughput.
+
+
+### IP Surveillance Camera Validation
+
+The TP-Link VIGI C340 was connected to a switch port assigned to VLAN 30.
+
+I identified the camera's assigned IP address through the ER605 DHCP client list and added the camera to VIGI PC Client.
+
+| Validation | Result |
+|---|---|
+| Camera received an IP address from VLAN 30 | Pass |
+| Camera successfully added to VIGI PC Client | Pass |
+| CCTV live viewing from HomeUsers | Pass |
+| CCTV accessibility after ACL expansion | Pass |
+
+<!-- Insert CCTV connectivity validation evidence here -->
+
+### Infrastructure Management Validation
+
+DHCP reservations were configured for selected infrastructure devices to provide consistent management addressing.
+
+| Device | Management IP Address | Validation |
+|---|---|---|
+| TP-Link ER605 | 192.168.10.1 | GUI accessible |
+| TP-Link TL-SG108PE | 192.168.10.2 | GUI accessible |
+| TP-Link EAP610 | 192.168.10.3 | GUI accessible |
+
+Management access from the HomeUsers network was successfully verified after the ACL configuration was expanded.
+
+Long-term DHCP reservation persistence and management access restrictions require additional validation.
+
+### ACL Validation
+
+Following the expansion of the ACL configuration from six to ten rules, all seven post-configuration service connectivity checks passed.
+
+The detailed service verification results are documented in the Network Access Control section.
+
+Additional source-to-destination tests are required to independently verify the configured traffic restrictions.
+
+### Validation Summary
+
+| Validation Area | Status |
+|---|---|
+| WAN failover and failback | Passed - observed path changes |
+| ISP-side DHCP addressing | Passed |
+| Selected wired VLAN addressing | Passed |
+| Wireless SSID-to-VLAN mapping | Passed |
+| CCTV connectivity | Passed |
+| Infrastructure management accessibility | Passed |
+| Post-ACL service connectivity | Passed - 7 of 7 checks |
+| Comprehensive ACL enforcement | Pending |
+| DHCP reservation persistence | Pending |
+| Configuration backup restoration | Not tested |
+| Quantitative WAN failover performance | Not measured |
+
+The completed tests demonstrate the operational behavior of the tested network components and services.
+
+Additional validation remains necessary to assess access control enforcement, long-term addressing consistency, recovery procedures, and failover performance.
