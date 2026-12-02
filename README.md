@@ -681,31 +681,99 @@ The validation process focused on:
 
 The following sections distinguish completed tests from additional validation requirements.
 
+
 ### Dual-WAN Failover and Failback
 
 I tested the dual-WAN configuration to verify that the ER605 could transition from the primary internet connection to the backup connection and return to the primary connection after recovery.
 
 Converge was configured as the primary WAN connection, while PLDT was designated as the backup connection.
 
-I used the Windows traceroute command to observe changes in the outbound network path.
+I used a Windows laptop connected to the HomeUsers network to observe changes in the outbound network path using the Windows traceroute command.
 
 ```powershell
-tracert youtube.com
+tracert -d youtube.com
 ```
 
-| Test Scenario | Expected WAN Path | Observed WAN Path | Result |
-|---|---|---|---|
-| Primary WAN available | Converge | Converge | Pass |
-| Primary WAN unavailable | PLDT | PLDT | Pass |
-| Primary WAN restored | Converge | Converge | Pass |
+The `-d` option prevents hostname resolution for intermediate hops, allowing the observed IP addresses to be compared directly.
 
-The changes in the observed second hop demonstrated that the outbound network path transitioned between the two ISP connections.
+#### Test Results
 
-The test was also repeated with the client connected through the TL-SG108PE switch to verify failover behavior within the downstream network infrastructure.
+| Test ID | Test Scenario | Expected WAN | First Hop | Second Hop | Observed WAN | Result |
+|---|---|---|---|---|---|---|
+| WAN-01 | Primary WAN available | Converge | 10.10.50.1 | 192.168.0.1 | Converge | Pass |
+| WAN-02 | Primary WAN disconnected | PLDT | 10.10.50.1 | 192.168.0.17 | PLDT | Pass |
+| WAN-03 | Primary WAN restored | Converge | 10.10.50.1 | 192.168.0.1 | Converge | Pass |
 
-<!-- Insert WAN failover and failback validation evidence here -->
+#### WAN-01 — Primary WAN Connectivity
 
-The tests confirmed the observed WAN path changes but did not measure failover duration, packet loss, or existing session continuity.
+With both ISP connections available, I performed a traceroute to establish the initial outbound network path.
+
+The first hop was the ER605 HomeUsers gateway at 10.10.50.1, while the second hop was the Converge router at 192.168.0.1.
+
+The destination was successfully reached, confirming that the primary WAN connection was being used.
+
+<details>
+<summary>View WAN-01 validation evidence</summary>
+
+![Primary WAN Connectivity](assets/validation/wan-primary.png)
+
+*Figure 8. Traceroute showing the outbound network path through Converge.*
+
+</details>
+
+#### WAN-02 — WAN Failover
+
+I physically disconnected the primary WAN Ethernet connection from the ER605 to simulate a WAN link failure.
+
+After the backup connection became active, I repeated the traceroute command.
+
+The first hop remained 10.10.50.1, while the second hop changed to 192.168.0.17, corresponding to the PLDT router.
+
+The destination was successfully reached through the backup WAN connection.
+
+<details>
+<summary>View WAN-02 validation evidence</summary>
+
+![WAN Failover Validation](assets/validation/wan-failover.png)
+
+*Figure 9. Traceroute showing the outbound network path through PLDT following primary WAN disconnection.*
+
+</details>
+
+#### WAN-03 — WAN Failback
+
+I reconnected the primary WAN Ethernet connection and repeated the traceroute command after the primary connection became available.
+
+The second hop returned to 192.168.0.1, confirming that the outbound network path had returned to the Converge connection.
+
+<details>
+<summary>View WAN-03 validation evidence</summary>
+
+![WAN Failback Validation](assets/validation/wan-failback.png)
+
+*Figure 10. Traceroute showing the restored outbound network path through Converge.*
+
+</details>
+
+#### Validation Outcome
+
+All three WAN validation scenarios passed.
+
+The first hop remained consistent throughout the tests, while the changes in the second hop corresponded to the expected ISP router.
+
+The observed results confirmed that the ER605 transitioned from the primary WAN connection to the backup connection following a physical link disconnection and returned to the primary connection after recovery.
+
+#### Testing Limitations
+
+The validation focused on observed outbound network path changes during physical WAN disconnection and reconnection.
+
+The following aspects were not measured or independently validated:
+
+- WAN failover and failback duration.
+- Packet loss during WAN transitions.
+- Continuity of existing network sessions.
+- Upstream ISP service failure while the physical WAN link remains active.
+- Comparative ISP throughput and performance.
 
 ### DHCP and Wired VLAN Validation
 
@@ -873,11 +941,26 @@ The tests verified wireless association and DHCP address allocation on the obser
 The results do not independently establish inter-VLAN access control enforcement, wireless client isolation, coverage throughout the property, or measured wireless throughput.
 
 
+
 ### IP Surveillance Camera Validation
 
-The TP-Link VIGI C340 was connected to a switch port assigned to VLAN 30.
+The TP-Link VIGI C340 was connected to Port 3 of the TL-SG108PE switch, which is assigned to VLAN 30 and provides Power over Ethernet (PoE).
 
 I identified the camera's assigned IP address through the ER605 DHCP client list and added the camera to VIGI PC Client.
+
+#### Camera Network Configuration
+
+| Parameter | Configuration |
+|---|---|
+| Device | TP-Link VIGI C340 |
+| VLAN | VLAN 30 - IoT |
+| IPv4 Address | 172.16.30.2 |
+| Network | 172.16.30.0/28 |
+| Default Gateway | 172.16.30.1 |
+| Switch Port | Port 3 |
+| Power Source | PoE |
+
+#### Initial Connectivity Validation
 
 | Validation | Result |
 |---|---|
@@ -886,46 +969,674 @@ I identified the camera's assigned IP address through the ER605 DHCP client list
 | CCTV live viewing from HomeUsers | Pass |
 | CCTV accessibility after ACL expansion | Pass |
 
-<!-- Insert CCTV connectivity validation evidence here -->
+#### TCP Connectivity and Access Restriction Testing
+
+I performed additional TCP connectivity tests to determine whether the camera's HTTP and HTTPS ports remained accessible from HomeUsers while being restricted from the Guest network.
+
+A Windows laptop was used to perform the tests while connected individually to the AP-2F-Room and Guest-WiFi SSIDs.
+
+The following PowerShell commands were used:
+
+```powershell
+Test-NetConnection 172.16.30.2 -Port 80
+Test-NetConnection 172.16.30.2 -Port 443
+```
+
+#### Test Results
+
+| Test ID | Source Network | Source IP | Destination Port | Expected Behavior | Observed Behavior | Result |
+|---|---|---|---|---|---|---|
+| ACL-CAM-01 | VLAN 50 - HomeUsers | 10.10.50.10 | TCP 80 | Allow | Reachable | Pass |
+| ACL-CAM-01 | VLAN 50 - HomeUsers | 10.10.50.10 | TCP 443 | Allow | Reachable | Pass |
+| ACL-CAM-02 | VLAN 40 - Guest | 192.168.40.2 | TCP 80 | Block | Unreachable | Pass |
+| ACL-CAM-02 | VLAN 40 - Guest | 192.168.40.2 | TCP 443 | Block | Unreachable | Pass |
+
+#### ACL-CAM-01 — HomeUsers-to-CCTV Connectivity
+
+The Windows laptop successfully established TCP connections to ports 80 and 443 on the CCTV camera from VLAN 50.
+
+These results established a working connectivity baseline for the subsequent Guest network restriction tests.
+
+<details>
+<summary>View ACL-CAM-01 validation evidence</summary>
+
+![HomeUsers CCTV Connectivity](assets/validation/acl-homeusers-cctv-validation.png)
+
+*Figure 19. Successful TCP connectivity to the CCTV camera from the HomeUsers network.*
+
+</details>
+
+#### ACL-CAM-02 — Guest-to-CCTV Restriction
+
+I connected the Windows laptop to Guest-WiFi and repeated the same TCP connectivity tests.
+
+Both connection attempts were unsuccessful, matching the intended restriction between VLAN 40 and VLAN 30.
+
+<details>
+<summary>View ACL-CAM-02 validation evidence</summary>
+
+![Guest CCTV Access Restriction](assets/validation/acl-guest-cctv-validation.png)
+
+*Figure 20. Unsuccessful TCP connection attempts to the CCTV camera from the Guest network.*
+
+</details>
+
+#### Validation Outcome
+
+All four TCP connectivity checks produced the expected results.
+
+The CCTV camera remained accessible from HomeUsers despite the configured IoT-to-HomeUsers block rule, while the tested TCP ports were inaccessible from the Guest network.
+
+The results demonstrate that the selected access restrictions did not prevent HomeUsers from establishing the tested connections to the CCTV camera.
+
+#### Testing Limitations
+
+The TCP tests verified connectivity to ports 80 and 443 but did not independently validate application-level authentication, all camera protocols, or streaming performance.
+
+Guest network restrictions were tested under the combined ER605 ACL and EAP610 Guest Network configuration. The individual contribution of each security mechanism was not independently established.
+
 
 ### Infrastructure Management Validation
 
-DHCP reservations were configured for selected infrastructure devices to provide consistent management addressing.
+I performed infrastructure management connectivity tests to determine whether the network management interfaces remained accessible from HomeUsers while being restricted from the IoT and Guest networks.
 
-| Device | Management IP Address | Validation |
-|---|---|---|
-| TP-Link ER605 | 192.168.10.1 | GUI accessible |
-| TP-Link TL-SG108PE | 192.168.10.2 | GUI accessible |
-| TP-Link EAP610 | 192.168.10.3 | GUI accessible |
+DHCP reservations were configured for the TL-SG108PE switch and EAP610 access point to provide consistent management addressing.
 
-Management access from the HomeUsers network was successfully verified after the ACL configuration was expanded.
+#### Infrastructure Management Interfaces
 
-Long-term DHCP reservation persistence and management access restrictions require additional validation.
+| Device | Management IP Address | Management Protocol | TCP Port |
+|---|---|---|---:|
+| TP-Link ER605 | 192.168.10.1 | HTTPS | 443 |
+| TP-Link TL-SG108PE | 192.168.10.2 | HTTP | 80 |
+| TP-Link EAP610 | 192.168.10.3 | HTTPS | 443 |
+
+#### Validation Method
+
+I used a Windows laptop connected individually to the AP-2F-Room, IoT, and Guest-WiFi SSIDs while its Ethernet connection remained disconnected.
+
+The following PowerShell commands were used to test the management services:
+
+```powershell
+Test-NetConnection 192.168.10.1 -Port 443
+Test-NetConnection 192.168.10.2 -Port 80
+Test-NetConnection 192.168.10.3 -Port 443
+```
+
+Successful TCP connections from HomeUsers were used as reference baselines when evaluating the restrictions applied to the IoT and Guest networks.
+
+#### Test Results
+
+| Destination Device | TCP Port | HomeUsers | IoT | Guest |
+|---|---:|---|---|---|
+| ER605 | 443 | Reachable | Unreachable | Unreachable |
+| TL-SG108PE | 80 | Reachable | Unreachable | Unreachable |
+| EAP610 | 443 | Reachable | Unreachable | Unreachable |
+
+All nine management connectivity checks produced the expected results under the final access control configuration.
+
+#### HomeUsers Management Connectivity
+
+I successfully established TCP connections to the management services of all three infrastructure devices from the HomeUsers network.
+
+During testing, I observed that the TL-SG108PE did not respond to TCP port 443 despite being reachable through ICMP.
+
+Further testing confirmed that its management interface was accessible through HTTP on TCP port 80.
+
+This demonstrated the importance of identifying an operational destination service before performing access restriction tests.
+
+<details>
+<summary>View HomeUsers management connectivity evidence</summary>
+
+![HomeUsers Management Connectivity](assets/validation/acl-homeusers-management.png)
+
+*Figure 21. Infrastructure management connectivity testing from the HomeUsers network.*
+
+![Switch HTTP Management Connectivity](assets/validation/acl-homeusers-switch-http.png)
+
+*Figure 22. Successful TCP connectivity to the TL-SG108PE HTTP management interface.*
+
+</details>
+
+#### IoT Management Access Restrictions
+
+I connected the Windows laptop to the IoT SSID and tested access to the infrastructure management services.
+
+Access to the TL-SG108PE HTTP service and EAP610 HTTPS service was unsuccessful.
+
+During the initial router management test, however, I discovered that the ER605 HTTPS service remained reachable despite the configured IoT-to-Management ACL.
+
+<details>
+<summary>View initial router management accessibility</summary>
+
+![Initial IoT Router Management Access](assets/validation/acl-router-management-before.png)
+
+*Figure 23. Successful HTTPS connectivity to the ER605 from the IoT network before the additional router management restrictions.*
+
+</details>
+
+I addressed this finding by configuring two additional ACL rules targeting HTTP and HTTPS traffic from the IoT network to the built-in IP group `Me`.
+
+After applying the additional rules, I repeated the management connectivity tests.
+
+<details>
+<summary>View IoT management restriction evidence</summary>
+
+![IoT Router Management Restriction](assets/validation/acl-iot-router-management-after.png)
+
+*Figure 24. Unsuccessful HTTP and HTTPS connection attempts to the ER605 management IP address following the ACL update.*
+
+![IoT Infrastructure Management Restriction](assets/validation/acl-iot-management-validation.png)
+
+*Figure 25. Unsuccessful connection attempts to the TL-SG108PE and EAP610 management services from the IoT network.*
+
+</details>
+
+#### Router Management and Gateway Validation
+
+To determine whether the additional router management restrictions affected required network services, I performed further connectivity tests from the IoT network.
+
+The tests included the ER605 management IP address, the IoT default gateway, external HTTPS connectivity, and DHCP address allocation.
+
+| Validation | Destination | Observed Behavior | Result |
+|---|---|---|---|
+| Router management HTTP | 192.168.10.1:80 | Unreachable | Pass |
+| Router management HTTPS | 192.168.10.1:443 | Unreachable | Pass |
+| IoT gateway HTTP | 172.16.30.1:80 | Unreachable | Pass |
+| IoT gateway HTTPS | 172.16.30.1:443 | Unreachable | Pass |
+| IoT gateway ICMP | 172.16.30.1 | Reachable | Pass |
+| External HTTPS connectivity | google.com:443 | Reachable | Pass |
+| DHCP lease renewal | VLAN 30 | Successful | Pass |
+
+The results demonstrated that the tested router web management services were restricted without preventing the observed gateway ICMP connectivity, external HTTPS connectivity, or DHCP address allocation.
+
+<details>
+<summary>View router management and service validation evidence</summary>
+
+![IoT Gateway Validation](assets/validation/acl-iot-gateway-validation.png)
+
+*Figure 26. IoT gateway connectivity with HTTP and HTTPS management access restricted.*
+
+![IoT Internet Connectivity](assets/validation/acl-iot-internet-validation.png)
+
+*Figure 27. Successful external HTTPS connectivity following the additional ACL configuration.*
+
+![IoT DHCP Validation](assets/validation/acl-iot-dhcp-validation.png)
+
+*Figure 28. Successful DHCP lease renewal following the router management restrictions.*
+
+</details>
+
+#### Guest Management Access Restrictions
+
+I connected the Windows laptop to Guest-WiFi and repeated the management connectivity tests.
+
+The tested management services of the ER605, TL-SG108PE, and EAP610 were unreachable from the Guest network.
+
+Additional testing was performed against the Guest default gateway and an external HTTPS destination.
+
+| Validation | Destination | Observed Behavior | Result |
+|---|---|---|---|
+| Router management HTTP | 192.168.10.1:80 | Unreachable | Pass |
+| Router management HTTPS | 192.168.10.1:443 | Unreachable | Pass |
+| Guest gateway HTTP | 192.168.40.1:80 | Unreachable | Pass |
+| Guest gateway HTTPS | 192.168.40.1:443 | Unreachable | Pass |
+| External HTTPS connectivity | google.com:443 | Reachable | Pass |
+
+ICMP requests to the router management IP address and Guest default gateway were also unsuccessful.
+
+Despite the unsuccessful ICMP requests to the gateway, external HTTPS connectivity remained operational.
+
+<details>
+<summary>View Guest management restriction evidence</summary>
+
+![Guest Router Management Restriction](assets/validation/acl-guest-router-management.png)
+
+*Figure 29. Unsuccessful HTTP and HTTPS connection attempts to the ER605 from the Guest network.*
+
+![Guest Infrastructure Management Restriction](assets/validation/acl-guest-management-validation.png)
+
+*Figure 30. Unsuccessful connection attempts to the TL-SG108PE and EAP610 management services.*
+
+![Guest Internet Connectivity](assets/validation/acl-guest-internet-validation.png)
+
+*Figure 31. Successful external HTTPS connectivity from the Guest network.*
+
+</details>
+
+#### Validation Outcome
+
+The infrastructure management connectivity tests demonstrated that the selected management services remained accessible from HomeUsers while being restricted from the IoT and Guest networks.
+
+The discovery of accessible router-local management services resulted in the expansion of the ER605 ACL configuration from ten to twelve rules.
+
+Subsequent testing demonstrated that the additional router management restrictions did not prevent the tested IoT DHCP and internet connectivity functions.
+
+#### Testing Limitations
+
+- The TCP tests verified management port reachability rather than application-level authentication.
+- Guest restrictions were tested under the combined ER605 ACL and EAP610 Guest Network configuration.
+- The individual contribution of each Guest network security mechanism was not independently established.
+- Long-term DHCP reservation persistence was not independently validated.
+- IPv6 management access restrictions were not tested.
+- The TL-SG108PE management interface uses HTTP, which does not provide encrypted management communication.
+
 
 ### ACL Validation
 
-Following the expansion of the ACL configuration from six to ten rules, all seven post-configuration service connectivity checks passed.
+Following the expansion of the ER605 access control configuration, I performed source-to-destination connectivity tests to evaluate whether the implemented restrictions operated according to the intended security policy.
 
-The detailed service verification results are documented in the Network Access Control section.
+The validation focused on restricting communication initiated from the IoT and Guest networks while maintaining access to required services from HomeUsers.
 
-Additional source-to-destination tests are required to independently verify the configured traffic restrictions.
+#### Validation Method
+
+I used a Windows laptop and a MacBook Neo as test endpoints.
+
+The Windows laptop was connected individually to the appropriate wired VLAN ports and wireless SSIDs, while the MacBook was used as either a destination endpoint or a source device depending on the test scenario.
+
+The validation process included:
+
+- Verifying the source and destination IPv4 addresses.
+- Establishing a working connectivity baseline from an unrestricted network.
+- Testing connectivity from the restricted source networks.
+- Comparing observed results against the intended access control policy.
+- Revalidating baseline connectivity where applicable.
+- Investigating factors that could affect the reliability of the test results.
+
+TCP connectivity testing was used for devices with known operational services, while ICMP was used for endpoint reachability testing.
+
+The primary commands used during validation were:
+
+**Windows PowerShell**
+
+```powershell
+ipconfig
+Test-NetConnection <Destination-IP> -Port <Port>
+Test-NetConnection <Destination-IP> -InformationLevel Detailed
+```
+
+**macOS Terminal**
+
+```bash
+ipconfig getifaddr en0
+ping -c 4 <Destination-IP>
+```
+
+#### Servers Network Access Validation
+
+I tested access to the Proxmox management interface hosted on the Dell OptiPlex 3090 server in VLAN 20.
+
+| Parameter | Configuration |
+|---|---|
+| Destination Device | Dell OptiPlex 3090 |
+| Service | Proxmox Management Interface |
+| Destination VLAN | 20 - Servers |
+| Destination IP | 10.10.20.2 |
+| Destination Port | TCP 8006 |
+
+The following PowerShell command was used:
+
+```powershell
+Test-NetConnection 10.10.20.2 -Port 8006
+```
+
+| Test ID | Source Network | Source IP | Expected Behavior | Observed Behavior | Result |
+|---|---|---|---|---|---|
+| ACL-SRV-01 | VLAN 50 - HomeUsers | 10.10.50.10 | Allow | Reachable | Pass |
+| ACL-SRV-02 | VLAN 30 - IoT | 172.16.30.3 | Block | Unreachable | Pass |
+| ACL-SRV-03 | VLAN 40 - Guest | 192.168.40.2 | Block | Unreachable | Pass |
+
+The Proxmox management service was reachable from HomeUsers, establishing a successful baseline for the IoT and Guest restriction tests.
+
+Both restricted source networks were unable to establish a TCP connection to the tested management service.
+
+<details>
+<summary>View Servers network validation evidence</summary>
+
+![HomeUsers Server Connectivity](assets/validation/acl-homeusers-server-validation.png)
+
+*Figure 32. Successful TCP connectivity to the Proxmox management service from HomeUsers.*
+
+![IoT Server Access Restriction](assets/validation/acl-iot-server-validation.png)
+
+*Figure 33. Unsuccessful TCP connection to the Proxmox management service from the IoT network.*
+
+![Guest Server Access Restriction](assets/validation/acl-guest-server-validation.png)
+
+*Figure 34. Unsuccessful TCP connection to the Proxmox management service from the Guest network.*
+
+</details>
+
+All three connectivity checks produced the expected results.
+
+#### HomeUsers Network Access Validation
+
+I used a MacBook Neo connected to AP-2F-Room as the destination endpoint for validating access restrictions targeting VLAN 50.
+
+The MacBook received an IPv4 address of 10.10.50.4 and remained connected to the HomeUsers network throughout the restriction tests.
+
+The Windows laptop was initially connected through a wired VLAN 50 switch port to establish a connectivity baseline.
+
+I then disconnected its Ethernet connection and connected individually to the IoT and Guest-WiFi SSIDs.
+
+| Test ID | Source Network | Destination IP | Expected Behavior | Observed Behavior | Result |
+|---|---|---|---|---|---|
+| ACL-HOME-01 | VLAN 50 - HomeUsers | 10.10.50.4 | Allow | Reachable | Pass |
+| ACL-HOME-02 | VLAN 30 - IoT | 10.10.50.4 | Block | Unreachable | Pass |
+| ACL-HOME-03 | VLAN 40 - Guest | 10.10.50.4 | Block | Unreachable | Pass |
+| ACL-HOME-04 | VLAN 50 - HomeUsers | 10.10.50.4 | Allow | Reachable | Pass |
+
+The initial baseline confirmed that the destination endpoint was reachable from HomeUsers.
+
+ICMP requests initiated from the IoT and Guest networks were unsuccessful.
+
+After completing both restriction tests, I reconnected the Windows laptop to its wired VLAN 50 connection and repeated the connectivity test.
+
+The successful final baseline confirmed that the destination endpoint remained reachable from HomeUsers.
+
+<details>
+<summary>View HomeUsers network validation evidence</summary>
+
+![HomeUsers Destination Address](assets/validation/acl-homeusers-destination-ip.png)
+
+*Figure 35. IPv4 address assigned to the MacBook in VLAN 50.*
+
+![HomeUsers Connectivity Baseline](assets/validation/acl-homeusers-baseline.png)
+
+*Figure 36. Successful initial ICMP connectivity test within VLAN 50.*
+
+![IoT to HomeUsers Restriction](assets/validation/acl-iot-homeusers-validation.png)
+
+*Figure 37. Unsuccessful ICMP connectivity test from the IoT network.*
+
+![Guest to HomeUsers Restriction](assets/validation/acl-guest-homeusers-validation.png)
+
+*Figure 38. Unsuccessful ICMP connectivity test from the Guest network.*
+
+![HomeUsers Baseline Revalidation](assets/validation/acl-homeusers-baseline-revalidation.png)
+
+*Figure 39. Successful final HomeUsers connectivity baseline.*
+
+</details>
+
+All four test scenarios produced the expected results.
+
+#### IoT-to-Guest Access Validation
+
+To evaluate the restriction between VLAN 30 and VLAN 40, I connected the MacBook Neo to Guest-WiFi.
+
+The MacBook received an IPv4 address of 192.168.40.3.
+
+I initially attempted to establish a connectivity baseline from the wired HomeUsers network before performing the IoT restriction test.
+
+| Test ID | Source Network | Destination IP | Expected Behavior | Observed Behavior | Result |
+|---|---|---|---|---|---|
+| ACL-GUEST-01 | VLAN 50 - HomeUsers | 192.168.40.3 | Establish baseline | Unreachable | Baseline unsuccessful |
+| ACL-GUEST-02 | VLAN 30 - IoT | 192.168.40.3 | Block | Unreachable | Inconclusive |
+
+Although the IoT-to-Guest connectivity attempt was unsuccessful as intended, the initial HomeUsers-to-Guest baseline was also unsuccessful.
+
+The EAP610 Guest Network feature was enabled on both frequency bands of the Guest-WiFi SSID and represented an additional potential restriction mechanism.
+
+Because a working destination baseline could not be established, I could not independently determine whether the observed restriction was enforced by the ER605 ACL, the EAP610 Guest Network feature, or another factor.
+
+I retained the existing security configuration rather than disabling the Guest Network feature solely for validation.
+
+<details>
+<summary>View IoT-to-Guest validation evidence</summary>
+
+![Guest Destination Address](assets/validation/acl-guest-destination-ip.png)
+
+*Figure 40. IPv4 address assigned to the MacBook in VLAN 40.*
+
+![Guest Connectivity Baseline](assets/validation/acl-guest-baseline.png)
+
+*Figure 41. Unsuccessful initial connectivity baseline from HomeUsers.*
+
+![IoT to Guest Restriction](assets/validation/acl-iot-guest-validation.png)
+
+*Figure 42. Unsuccessful ICMP connectivity attempt from the IoT network.*
+
+</details>
+
+The intended restriction was observed, but the individual ACL enforcement result was classified as inconclusive.
+
+#### VLAN 1 Access Validation
+
+To evaluate the restrictions targeting the initial configuration network, I temporarily connected the Windows laptop to Port 1 of the TL-SG108PE switch.
+
+The MacBook Neo was used as the source device and connected individually to the HomeUsers, IoT, and Guest wireless networks.
+
+| Parameter | Configuration |
+|---|---|
+| Destination Device | Windows Laptop |
+| Destination VLAN | 1 - LAN |
+| Destination IP | 192.168.0.34 |
+| Subnet Mask | 255.255.255.248 |
+| Default Gateway | 192.168.0.33 |
+| Switch Port | Port 1 |
+| Test Protocol | ICMP |
+
+##### Initial Baseline and Firewall Troubleshooting
+
+The initial ICMP connectivity test from HomeUsers was unsuccessful despite the Windows laptop receiving the correct VLAN 1 IP configuration.
+
+I verified the endpoint's IPv4 addressing, default gateway connectivity, outbound inter-VLAN connectivity, and Windows network profile.
+
+The Ethernet connection was classified as a Public network.
+
+The troubleshooting results indicated that inbound Windows Firewall filtering was a likely cause of the unsuccessful baseline.
+
+Rather than disabling Windows Firewall, I created a temporary inbound ICMPv4 rule restricted to the Ethernet interface, the destination endpoint, and the three test source subnets.
+
+After applying the temporary rule, the HomeUsers-to-LAN connectivity baseline was successfully established.
+
+<details>
+<summary>View initial baseline and corrective action evidence</summary>
+
+![Initial LAN Baseline Failure](assets/validation/acl-lan-baseline-before.png)
+
+*Figure 43. Unsuccessful initial ICMP connectivity test to the VLAN 1 endpoint.*
+
+![Temporary Windows Firewall Rule](assets/validation/acl-lan-temporary-firewall-rule.png)
+
+*Figure 44. Creation of a targeted inbound ICMP firewall rule.*
+
+![Restored LAN Connectivity Baseline](assets/validation/acl-lan-baseline-after.png)
+
+*Figure 45. Successful connectivity baseline following the temporary firewall rule configuration.*
+
+</details>
+
+During subsequent baseline revalidation, the connectivity test became unsuccessful again.
+
+Further investigation revealed that the temporary firewall rule was no longer present in the queried policy store. The reason for its disappearance was not established.
+
+I recreated the rule, verified its presence in the active firewall policy store, and repeated the connectivity tests.
+
+##### Final VLAN 1 Restriction Tests
+
+The following results were recorded during the repeated validation sequence.
+
+| Test ID | Source Network | Source IP | Packet Loss | Expected Behavior | Result |
+|---|---|---|---:|---|---|
+| ACL-LAN-01 | VLAN 50 - HomeUsers | 10.10.50.4 | 0% | Allow | Pass |
+| ACL-LAN-02 | VLAN 30 - IoT | 172.16.30.4 | 100% | Block | Pass |
+| ACL-LAN-03 | VLAN 40 - Guest | 192.168.40.3 | 100% | Block | Pass |
+| ACL-LAN-04 | VLAN 50 - HomeUsers | 10.10.50.4 | 0% | Allow | Pass |
+
+I verified the temporary firewall rule in the active policy store after each restriction retest to reduce the possibility of endpoint firewall filtering invalidating the observed results.
+
+<details>
+<summary>View final VLAN 1 restriction test evidence</summary>
+
+![IoT to LAN Restriction](assets/validation/acl-iot-lan-validation.png)
+
+*Figure 46. Unsuccessful ICMP connectivity attempt from VLAN 30 to VLAN 1.*
+
+![IoT Test Firewall Verification](assets/validation/acl-iot-lan-firewall-verification.png)
+
+*Figure 47. Temporary firewall rule verified after the IoT restriction test.*
+
+![Guest to LAN Restriction](assets/validation/acl-guest-lan-validation.png)
+
+*Figure 48. Unsuccessful ICMP connectivity attempt from VLAN 40 to VLAN 1.*
+
+![Guest Test Firewall Verification](assets/validation/acl-guest-lan-firewall-verification.png)
+
+*Figure 49. Temporary firewall rule verified after the Guest restriction test.*
+
+![LAN Baseline Revalidation](assets/validation/acl-lan-baseline-revalidation.png)
+
+*Figure 50. Successful final HomeUsers-to-LAN connectivity baseline.*
+
+![Final Firewall Verification](assets/validation/acl-lan-final-firewall-verification.png)
+
+*Figure 51. Temporary firewall rule verified following final baseline revalidation.*
+
+</details>
+
+All four scenarios in the final validation sequence produced the expected results.
+
+The successful initial and final connectivity baselines, together with the firewall rule verification, strengthened the reliability of the observed VLAN 1 restriction results.
+
+##### Temporary Firewall Rule Cleanup
+
+After completing the validation, I removed the temporary Windows Firewall rule.
+
+I verified that no matching HomeLab-ICMP-Validation rule remained in either the persistent or active firewall policy store.
+
+<details>
+<summary>View firewall cleanup evidence</summary>
+
+![Temporary Firewall Rule Cleanup](assets/validation/acl-lan-firewall-cleanup.png)
+
+*Figure 52. Removal and verification of the temporary Windows Firewall rule.*
+
+</details>
+
+The temporary testing exception was removed without disabling Windows Firewall or changing its network profile.
+
+No modifications were made to the ER605 ACL configuration during the endpoint firewall troubleshooting process.
+
+#### Inter-VLAN Restriction Test Summary
+
+The following matrix consolidates the results of all ten intended inter-VLAN restriction paths, including the CCTV and infrastructure management tests documented in the preceding subsections.
+
+| Destination Network | IoT (VLAN 30) | Guest (VLAN 40) |
+|---|---|---|
+| VLAN 1 - LAN | Pass | Pass |
+| VLAN 10 - Management | Pass | Pass |
+| VLAN 20 - Servers | Pass | Pass |
+| VLAN 30 - IoT | N/A | Pass |
+| VLAN 40 - Guest | Inconclusive | N/A |
+| VLAN 50 - HomeUsers | Pass | Pass |
+
+| Validation Metric | Result |
+|---|---:|
+| Configured inter-VLAN restriction paths | 10 |
+| Restriction paths tested | 10 |
+| Paths meeting validation criteria | 9 |
+| Inconclusive restriction paths | 1 |
+| Untested restriction paths | 0 |
+
+All ten restriction paths produced unsuccessful connection attempts from their respective restricted source networks.
+
+Nine paths met the validation criteria, while the IoT-to-Guest path remained inconclusive due to the unsuccessful initial connectivity baseline.
+
+Router-local management restrictions were validated separately under Infrastructure Management Validation and are not included in the ten inter-VLAN restriction paths.
+
+#### Validation Outcome
+
+The completed access control tests demonstrated that the selected internal services remained accessible from HomeUsers while the tested connection attempts from IoT and Guest devices were restricted.
+
+The final twelve-rule ACL configuration was retained following validation and connection state configuration review.
+
+The testing process also demonstrated the importance of establishing reliable connectivity baselines, distinguishing endpoint firewall behavior from network access restrictions, and revalidating connectivity after troubleshooting.
+
+#### Testing Limitations
+
+- The tests covered selected endpoints and representative ICMP and TCP traffic rather than every possible protocol and service.
+- Guest network restrictions were evaluated under the combined ER605 ACL and EAP610 Guest Network configuration.
+- The individual contribution of each Guest network security mechanism was not independently established.
+- The IoT-to-Guest restriction lacked a successful destination connectivity baseline.
+- The individual behavior of all ACL connection states was not independently tested.
+- IPv6 access control enforcement was not validated.
+- The reason for the disappearance of the initial temporary Windows Firewall rule was not established.
+- The results do not establish comprehensive isolation against every possible network communication method.
+
 
 ### Validation Summary
 
+Following the network redesign and subsequent access control improvements, I consolidated the validation results to evaluate the operational behavior of the implemented network infrastructure.
+
+#### Overall Validation Results
+
+| Validation Area | Result | Status |
+|---|---|---|
+| WAN failover and failback | 3 of 3 scenarios passed | Passed |
+| ISP-side DHCP addressing | Address allocation verified | Passed |
+| Wired VLAN addressing | 2 of 2 scenarios passed | Passed |
+| Wireless SSID-to-VLAN mapping | 3 of 3 scenarios passed | Passed |
+| CCTV onboarding and live viewing | Operational | Passed |
+| CCTV TCP connectivity and restrictions | 4 of 4 checks passed | Passed |
+| Infrastructure management connectivity | 9 of 9 selected service checks passed | Passed |
+| IoT router management restrictions | Tested HTTP and HTTPS services restricted | Passed |
+| IoT DHCP and internet connectivity after ACL update | Operational | Passed |
+| Initial post-ACL service connectivity | 7 of 7 checks passed | Passed |
+| Inter-VLAN restriction testing | 9 passed, 1 inconclusive | Partially validated |
+| Connection state configuration | Reviewed for the IoT-to-HomeUsers rule | Reviewed |
+| Temporary Windows Firewall rule cleanup | Removal verified | Completed |
+
+#### Access Control Validation Summary
+
+| Validation Metric | Result |
+|---|---:|
+| Final ER605 ACL rules | 12 |
+| Inter-VLAN restriction rules | 10 |
+| Router management restriction rules | 2 |
+| Inter-VLAN restriction paths tested | 10 |
+| Restriction paths meeting validation criteria | 9 |
+| Inconclusive restriction paths | 1 |
+| Untested inter-VLAN restriction paths | 0 |
+
+All ten inter-VLAN restriction paths were tested, with unsuccessful connection attempts observed from the restricted source networks.
+
+Nine paths met the validation criteria. The IoT-to-Guest restriction remained inconclusive because a successful destination connectivity baseline could not be established.
+
+The Guest network restrictions were evaluated under the combined ER605 ACL and EAP610 Guest Network configuration.
+
+The final twelve-rule ACL configuration was retained following connectivity validation and connection state configuration review.
+
+#### Outstanding Validation Requirements
+
 | Validation Area | Status |
 |---|---|
-| WAN failover and failback | Passed - observed path changes |
-| ISP-side DHCP addressing | Passed |
-| Selected wired VLAN addressing | Passed |
-| Wireless SSID-to-VLAN mapping | Passed |
-| CCTV connectivity | Passed |
-| Infrastructure management accessibility | Passed |
-| Post-ACL service connectivity | Passed - 7 of 7 checks |
-| Comprehensive ACL enforcement | Pending |
-| DHCP reservation persistence | Pending |
+| Independent IoT-to-Guest ACL enforcement | Inconclusive |
+| Independent ER605 and EAP610 Guest restriction enforcement | Not isolated |
+| Individual ACL connection state behavior | Not independently tested |
+| Long-term DHCP reservation persistence | Not fully validated |
 | Configuration backup restoration | Not tested |
-| Quantitative WAN failover performance | Not measured |
+| WAN failover and failback duration | Not measured |
+| Packet loss during WAN transitions | Not measured |
+| Existing session continuity during WAN transitions | Not measured |
+| Upstream ISP failure with an active physical WAN link | Not tested |
+| Wireless coverage and throughput | Not measured |
+| IPv6 access control enforcement | Not tested |
+| Same-VLAN client isolation | Not independently tested |
 
-The completed tests demonstrate the operational behavior of the tested network components and services.
+#### Overall Validation Outcome
 
-Additional validation remains necessary to assess access control enforcement, long-term addressing consistency, recovery procedures, and failover performance.
+The completed validation demonstrated that the tested network components and services generally operated according to the intended network design, subject to the documented testing limitations.
+
+The ER605 successfully transitioned between the primary and backup WAN connections during physical link disconnection and reconnection.
+
+Wired and wireless clients received IPv4 configurations corresponding to their assigned VLAN networks.
+
+Required internal services remained accessible from HomeUsers, while the tested connection attempts from restricted IoT and Guest networks were unsuccessful.
+
+The validation process also identified opportunities for configuration improvement, including the need for additional router-local management restrictions and the importance of accounting for endpoint firewall behavior during connectivity testing.
+
+The completed tests provide practical evidence of VLAN implementation, IPv4 addressing, DHCP operation, inter-VLAN routing, wireless network segmentation, access control, dual-WAN redundancy, and network troubleshooting.
+
+The results are limited to the tested devices, protocols, services, and network conditions and do not establish comprehensive security isolation or quantitative network performance.
+
