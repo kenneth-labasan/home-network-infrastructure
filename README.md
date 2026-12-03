@@ -1,4 +1,43 @@
+
 # Home Network Infrastructure Redesign
+
+> A self-directed physical networking project applying CCNA concepts to dual-WAN redundancy, VLAN segmentation, IPv4 addressing, access control, and systematic network troubleshooting.
+
+## Project Highlights
+
+| Area | Implementation and Results |
+|---|---|
+| Network Architecture | Redesigned a flat LAN into a VLAN-based network |
+| Network Segmentation | 6 configured VLAN networks |
+| WAN Redundancy | 2 ISP connections; 3 of 3 failover and failback scenarios passed |
+| Access Control | 12 IPv4 ACL rules configured |
+| Inter-VLAN Validation | 10 restriction paths tested; 9 passed and 1 inconclusive |
+| Wired DHCP Validation | 2 of 2 scenarios passed |
+| Wireless Segmentation | 3 SSIDs mapped to dedicated VLANs; 3 of 3 validation scenarios passed |
+| Infrastructure Management | 9 of 9 selected management connectivity checks passed |
+| Troubleshooting | 9 documented troubleshooting cases |
+| Technical Evidence | 52 numbered configuration and validation figures |
+
+**Core Skills:** VLANs · IEEE 802.1Q · IPv4 Subnetting · DHCP · Inter-VLAN Routing · ACLs · Dual-WAN Failover · Wireless Networking · TCP/IP Troubleshooting · Technical Documentation
+
+**Project Status:** Core implementation complete; selected operational and access control tests completed. Further security and performance validation is documented under Future Improvements.
+
+
+## Table of Contents
+
+- [Project Overview](#project-overview)
+- [Project Objectives](#project-objectives)
+- [Technologies and Skills](#technologies-and-skills)
+- [Project Scope](#project-scope)
+- [Previous Network Architecture — Before CCNA](#previous-network-architecture--before-ccna)
+- [Redesigned Network Architecture — After CCNA](#redesigned-network-architecture--after-ccna)
+- [VLAN and IP Addressing Design](#vlan-and-ip-addressing-design)
+- [Practical Application of CCNA Concepts](#practical-application-of-ccna-concepts)
+- [Network Access Control](#network-access-control)
+- [Testing and Validation](#testing-and-validation)
+- [Troubleshooting and Challenges](#troubleshooting-and-challenges)
+- [Lessons Learned](#lessons-learned)
+- [Future Improvements](#future-improvements)
 
 ## Project Overview
 
@@ -138,6 +177,7 @@ The dual-WAN infrastructure was retained to support internet redundancy.
 
 ### Network Topology
 
+
 ```mermaid
 flowchart TD
     ISP1["ISP 1 - Converge<br/>Home-WiFi-1"]
@@ -147,16 +187,20 @@ flowchart TD
     ISP2 ---|Backup WAN| R
 
     subgraph MGMT["VLAN 10 - Management"]
-        R["TP-Link ER605<br/>Dual-WAN Router"]
-        SW["TP-Link TL-SG108PE<br/>PoE Switch"]
-        AP["TP-Link EAP610 AX1800<br/>Access Point"]
+        R["TP-Link ER605<br/>Dual-WAN Router<br/>192.168.10.1"]
+        SW["TP-Link TL-SG108PE<br/>PoE Switch<br/>192.168.10.2"]
+        AP["TP-Link EAP610 AX1800<br/>Access Point<br/>192.168.10.3"]
 
-        R --- SW
-        SW ---|PoE| AP
+        R ---|"Port 4<br/>Tagged: 10, 20, 30, 40, 50<br/>Untagged: 1"| SW
+        SW ---|"Port 2 - PoE<br/>Tagged: 30, 40, 50<br/>Untagged: 10"| AP
+    end
+
+    subgraph LAN["VLAN 1 - Initial Configuration"]
+        SETUP["Reserved Setup Port"]
     end
 
     subgraph SERVER["VLAN 20 - Servers"]
-        SRV["Dell OptiPlex 3090<br/>Home Lab Server"]
+        SRV["Dell OptiPlex 3090<br/>Proxmox Home Lab"]
     end
 
     subgraph IOT["VLAN 30 - IoT"]
@@ -168,7 +212,7 @@ flowchart TD
         G["Guest Devices"]
     end
 
-    subgraph USER["VLAN 50 - Home Users"]
+    subgraph USER["VLAN 50 - HomeUsers"]
         LAP1["Laptop 1"]
         PC["Desktop PC"]
 
@@ -183,10 +227,11 @@ flowchart TD
         end
     end
 
-    SW --- SRV
-    SW ---|PoE| CAM
-    SW --- LAP1
-    SW --- PC
+    SW ---|Port 1| SETUP
+    SW ---|Port 7| SRV
+    SW ---|Port 3 - PoE| CAM
+    SW ---|Port 5| LAP1
+    SW ---|Port 6| PC
 
     AP -.-|AP-2F-Room| WLAN
     AP -.-|Guest-WiFi| G
@@ -199,9 +244,16 @@ flowchart TD
     class FUTURE planned
 ```
 
-*Solid lines represent wired connections, while dashed lines represent wireless connectivity. Infrastructure devices are grouped according to their management VLAN.*
+*Solid lines represent wired connections, while dashed lines represent wireless connectivity. Switch port labels refer to physical ports on the TL-SG108PE. Infrastructure devices are grouped according to their management VLAN.*
 
-**Design Note:** VLAN 1 was used during the initial configuration. VLAN 10 serves as the dedicated infrastructure management network.
+**Design Notes:**
+
+- VLAN 1 is retained for initial configuration, with Port 1 reserved for temporary access.
+- VLAN 10 serves as the dedicated infrastructure management network.
+- Ports 2 and 4 carry multiple VLANs using IEEE 802.1Q tagging and corresponding untagged VLAN assignments.
+- Port 8 provides dedicated wired access to the Management VLAN and is omitted from the diagram because no permanent endpoint is connected.
+- Direct ISP wireless connections operate outside the ER605-managed VLAN architecture.
+- Devices identified as future IoT devices represent planned expansion rather than currently installed equipment.
 
 ### Architectural Improvements
 
@@ -1640,3 +1692,624 @@ The completed tests provide practical evidence of VLAN implementation, IPv4 addr
 
 The results are limited to the tested devices, protocols, services, and network conditions and do not establish comprehensive security isolation or quantitative network performance.
 
+
+## Troubleshooting and Challenges
+
+During the network redesign and subsequent validation, I encountered several issues involving physical connectivity, VLAN configuration, infrastructure management access, access control policies, and endpoint firewall behavior.
+
+These incidents provided practical experience in identifying network problems, investigating potential causes, implementing corrective actions, and verifying the results.
+
+### Troubleshooting Approach
+
+I applied a structured troubleshooting approach based on the nature of each issue:
+
+- Identify the problem and observe its symptoms.
+- Verify physical connectivity and network configuration.
+- Examine relevant IP addressing, VLAN assignments, routing, and access control settings.
+- Identify the root cause or most likely contributing factor.
+- Implement an appropriate corrective action.
+- Verify whether the issue has been resolved.
+- Document the results and remaining limitations.
+
+### Incorrect Physical Ethernet Connection
+
+**Problem**
+
+During the initial Converge router configuration, my Windows laptop continued receiving unexpected network addressing, and I was unable to access the intended router management interface.
+
+**Investigation**
+
+I initially attempted to resolve the issue by releasing and renewing the DHCP lease using the following commands:
+
+```powershell
+ipconfig /release
+ipconfig /renew
+```
+
+However, the expected network configuration was not obtained.
+
+Further inspection revealed that the Ethernet cable was still connected to a different network device rather than the intended Converge router.
+
+**Corrective Action**
+
+I connected the laptop to the correct Ethernet cable and labeled the cables to improve physical connection identification during subsequent configuration activities.
+
+**Verification**
+
+After correcting the physical connection, I successfully accessed the Converge router management interface and continued the configuration.
+
+**Lesson Learned**
+
+Unexpected DHCP addressing does not necessarily indicate a DHCP server problem. Physical connectivity and device identification should be verified before investigating higher-layer network services.
+
+### Loss of Switch Management Access
+
+**Problem**
+
+During IEEE 802.1Q VLAN configuration on the TL-SG108PE, I lost access to the switch management interface after modifying the VLAN configuration of a switch port.
+
+**Investigation**
+
+The affected switch port had been assigned an incorrect VLAN configuration, preventing the laptop from using the expected management access path.
+
+**Corrective Action**
+
+I transferred the Ethernet connection to another switch port that still provided management access.
+
+This allowed me to regain access to the switch and continue reviewing and configuring the VLAN assignments.
+
+**Verification**
+
+Switch management access was restored, and the VLAN configuration process continued.
+
+Subsequent wired and wireless connectivity tests produced addressing consistent with the intended VLAN configuration.
+
+**Lesson Learned**
+
+Incorrect VLAN membership and PVID configuration can interrupt administrative access even when the switch itself remains operational.
+
+Maintaining an accessible recovery port is important when modifying network infrastructure configuration.
+
+### Loss of Access Point Management Access
+
+**Problem**
+
+During wireless SSID-to-VLAN configuration on the EAP610, I lost access to the access point management interface.
+
+**Investigation**
+
+The client device and access point management interface were associated with different IP subnets, and the available management connection was unsuccessful.
+
+This highlighted the distinction between the access point's management network and the VLAN assignments of its wireless clients.
+
+**Corrective Action**
+
+I reset and reconfigured the EAP610 and enabled its Layer-3 Accessibility feature to support management access from a different IP subnet.
+
+**Verification**
+
+Management access through an Ethernet-connected client was restored.
+
+Subsequent wireless validation confirmed that clients received IPv4 addressing corresponding to their assigned SSID VLANs.
+
+Later management connectivity tests also confirmed that the EAP610 HTTPS management service was reachable from HomeUsers.
+
+**Lesson Learned**
+
+Wireless client connectivity and infrastructure management accessibility are separate operational requirements.
+
+Management VLAN configuration, routed connectivity, and access control policies must be considered when administering an access point from another network segment.
+
+### Incorrect ACL Policy Assignment
+
+**Problem**
+
+During the expansion of the ER605 access control configuration, I identified an incorrect policy assignment in the IoT-to-Guest ACL rule.
+
+**Investigation**
+
+The rule name indicated that traffic from IoT to Guest should be denied. However, reviewing its configuration revealed that the assigned policy was Allow rather than Block.
+
+**Corrective Action**
+
+I changed the policy of `Deny_IoT_to_Guest` from Allow to Block.
+
+I also reviewed the other configured ACL rules against the intended source networks, destination networks, and security requirements.
+
+**Verification**
+
+The corrected policy matched the intended access control configuration.
+
+Later connectivity testing produced an unsuccessful ICMP connection attempt from IoT to a Guest endpoint. However, independent functional validation of this specific ACL remained inconclusive because a successful destination connectivity baseline could not be established.
+
+**Lesson Learned**
+
+Descriptive ACL names do not guarantee that the actual rule parameters are correct.
+
+Configuration verification and functional validation are separate activities, and both are necessary when implementing access control policies.
+
+### Unauthorized Router Management Accessibility
+
+**Problem**
+
+During access control validation, I discovered that the ER605 HTTPS management service remained reachable from the IoT network despite the configured IoT-to-Management restriction.
+
+**Investigation**
+
+A TCP connectivity test to the ER605 management IP address at 192.168.10.1 on port 443 was successful.
+
+This indicated that the existing inter-VLAN restriction did not effectively restrict access to the tested router-local management service.
+
+**Corrective Action**
+
+I configured two additional ACL rules using the built-in IP group `Me` as the destination.
+
+| Rule | Source | Destination | Protocol | Policy |
+|---|---|---|---|---|
+| Deny_IoT_to_RouterManagement1 | IoT | Me | HTTP | Block |
+| Deny_IoT_to_RouterManagement2 | IoT | Me | HTTPS | Block |
+
+The ACL configuration was expanded from ten to twelve rules.
+
+**Verification**
+
+Subsequent TCP connectivity tests confirmed that the tested HTTP and HTTPS management ports were no longer reachable from IoT.
+
+I also verified that gateway ICMP connectivity, DHCP lease renewal, and external HTTPS connectivity remained operational.
+
+Supporting evidence is documented under Infrastructure Management Validation, Figures 23–28.
+
+**Lesson Learned**
+
+Restricting traffic between VLAN networks does not necessarily restrict access to services hosted directly on the router.
+
+Router-local management traffic must be considered separately when designing and validating network access control policies.
+
+### Identifying the Correct Switch Management Service
+
+**Problem**
+
+During infrastructure management validation, the TL-SG108PE did not respond to a TCP connectivity test on port 443.
+
+**Investigation**
+
+The switch remained reachable through ICMP, indicating that basic IP connectivity was operational.
+
+I performed an additional TCP connectivity test on port 80 to determine whether the switch used HTTP rather than HTTPS for management access.
+
+```powershell
+Test-NetConnection 192.168.10.2 -Port 443
+Test-NetConnection 192.168.10.2 -Port 80
+```
+
+The HTTP connectivity test was successful.
+
+**Corrective Action**
+
+I used TCP port 80 as the operational management service for subsequent switch access restriction tests.
+
+No switch service configuration changes were required.
+
+**Verification**
+
+The HTTP management service was reachable from HomeUsers and unreachable from the tested IoT and Guest networks.
+
+Supporting evidence is documented under Infrastructure Management Validation, Figures 21, 22, 25, and 30.
+
+**Lesson Learned**
+
+A failed TCP connectivity test does not necessarily indicate a routing or access control problem.
+
+The destination service and its operational port must be identified before evaluating network reachability or security restrictions.
+
+### Windows Firewall Interference During VLAN 1 Validation
+
+**Problem**
+
+During VLAN 1 access restriction testing, the initial connectivity baseline from HomeUsers to the Windows laptop was unsuccessful.
+
+The Windows laptop was connected to Port 1 of the TL-SG108PE and had received the expected IPv4 address of 192.168.0.34.
+
+**Investigation**
+
+I verified the following:
+
+- Correct IPv4 address, subnet mask, and default gateway.
+- Successful connectivity to the VLAN 1 default gateway.
+- Successful outbound ICMP connectivity to the MacBook in VLAN 50.
+- Windows Ethernet network profile classified as Public.
+
+The successful outbound connectivity and unsuccessful inbound ICMP requests indicated that Windows Firewall filtering was a likely contributing factor.
+
+**Corrective Action**
+
+Rather than disabling Windows Firewall or changing the network profile, I created a temporary inbound ICMPv4 firewall rule.
+
+The rule was restricted to the required protocol, interface, destination IP address, and test source networks.
+
+```powershell
+New-NetFirewallRule -DisplayName "HomeLab-ICMP-Validation" `
+  -Direction Inbound `
+  -Protocol ICMPv4 `
+  -IcmpType 8 `
+  -Action Allow `
+  -Profile Public `
+  -InterfaceAlias "Ethernet" `
+  -LocalAddress 192.168.0.34 `
+  -RemoteAddress 10.10.50.0/28,172.16.30.0/28,192.168.40.0/27
+```
+
+**Verification**
+
+| Test Condition | Packet Loss |
+|---|---:|
+| Before temporary firewall rule | 100% |
+| After temporary firewall rule | 0% |
+
+The successful retest following the firewall configuration strongly supported endpoint firewall filtering as the cause of the initial baseline failure.
+
+Supporting evidence is documented under VLAN 1 Access Validation, Figures 43–45.
+
+**Lesson Learned**
+
+Endpoint firewall behavior can affect network connectivity tests and produce results that may be incorrectly attributed to router ACLs.
+
+A working baseline should be established before evaluating network access restrictions.
+
+### Missing Temporary Firewall Rule
+
+**Problem**
+
+After completing the initial VLAN 1 restriction tests, the final HomeUsers connectivity baseline became unsuccessful.
+
+**Investigation**
+
+I verified the Windows laptop's IPv4 configuration, network connection, and firewall profile.
+
+I then attempted to retrieve the temporary firewall rule using PowerShell.
+
+The rule could not be found, including when the verification was repeated using Administrator PowerShell.
+
+The reason for the disappearance of the original rule was not established.
+
+**Corrective Action**
+
+I recreated the temporary firewall rule and verified its presence in the active firewall policy store.
+
+```powershell
+Get-NetFirewallRule -PolicyStore ActiveStore `
+  -DisplayName "HomeLab-ICMP-Validation" |
+  Format-Table DisplayName, Enabled, Profile, Direction, Action
+```
+
+I repeated the VLAN 1 connectivity tests and verified the temporary firewall rule after each restriction retest.
+
+**Verification**
+
+| Test Scenario | Packet Loss | Result |
+|---|---:|---|
+| HomeUsers initial baseline | 0% | Pass |
+| IoT-to-LAN restriction | 100% | Pass |
+| Guest-to-LAN restriction | 100% | Pass |
+| HomeUsers final baseline | 0% | Pass |
+
+The repeated test sequence produced the expected connectivity results.
+
+After completing validation, I removed the temporary firewall rule.
+
+```powershell
+Remove-NetFirewallRule -DisplayName "HomeLab-ICMP-Validation"
+```
+
+I verified that no matching rule remained in either the persistent or active firewall policy store.
+
+No ER605 ACL changes were made during this troubleshooting process.
+
+Supporting evidence is documented under VLAN 1 Access Validation, Figures 46–52.
+
+**Lesson Learned**
+
+An unsuccessful connectivity attempt should not automatically be interpreted as successful access control enforcement.
+
+Revalidating the initial connectivity baseline and confirming the relevant test conditions improves the reliability of security validation.
+
+Temporary troubleshooting configurations should also be removed and their removal verified after testing.
+
+### Guest Network Restrictions Affecting Baseline Validation
+
+**Problem**
+
+During IoT-to-Guest restriction testing, I was unable to establish a successful connectivity baseline from HomeUsers to a MacBook connected to Guest-WiFi.
+
+**Investigation**
+
+The MacBook had received the expected VLAN 40 IPv4 address of 192.168.40.3.
+
+Both the HomeUsers-to-Guest baseline and the subsequent IoT-to-Guest ICMP connectivity test were unsuccessful.
+
+I reviewed the EAP610 configuration and confirmed that the Guest Network feature was enabled on both 2.4 GHz and 5 GHz frequency bands.
+
+This represented an additional potential restriction mechanism alongside the ER605 ACL configuration.
+
+**Corrective Action**
+
+I retained the existing Guest Network feature and ER605 ACL configuration rather than weakening the operational security configuration solely to establish a connectivity baseline.
+
+I classified the independent IoT-to-Guest ACL validation result as inconclusive.
+
+**Verification**
+
+The unsuccessful IoT-to-Guest connectivity attempt matched the intended restriction.
+
+However, the individual contribution of the ER605 ACL, EAP610 Guest Network feature, or other potential factors could not be independently established.
+
+Supporting evidence is documented under IoT-to-Guest Access Validation, Figures 40–42.
+
+**Lesson Learned**
+
+Multiple security controls can influence the same connectivity test.
+
+Testing limitations should be documented when the individual behavior of each security mechanism cannot be isolated.
+
+### Troubleshooting Summary
+
+| Incident | Technical Area | Finding | Outcome |
+|---|---|---|---|
+| Incorrect Ethernet connection | Physical connectivity | Connected to the wrong network device | Resolved |
+| Switch management access loss | VLAN configuration | Incorrect switch port VLAN configuration | Resolved |
+| Access point management access loss | Wireless and management connectivity | Unsuccessful management path between subnets | Resolved |
+| Incorrect ACL policy | Access control configuration | Allow assigned instead of Block | Configuration corrected |
+| Router management accessibility | Router-local traffic | Existing ACL did not restrict the tested router management service | Resolved for tested services |
+| Switch management service identification | TCP service connectivity | HTTP was operational instead of the tested HTTPS port | Identified and validated |
+| Windows Firewall interference | Endpoint security | Inbound ICMP filtering strongly supported by testing | Baseline restored |
+| Missing temporary firewall rule | Firewall configuration | Previously created rule could not be found | Validation repeated and cleanup completed |
+| Guest connectivity baseline | Layered access control | Multiple potential restriction mechanisms | Independent validation inconclusive |
+
+The troubleshooting process strengthened my understanding of physical network connectivity, VLAN behavior, infrastructure management, access control configuration, TCP service identification, endpoint firewall behavior, and systematic connectivity validation.
+
+These incidents also demonstrated the importance of investigating the underlying cause of a connectivity problem rather than applying unnecessary configuration changes or drawing conclusions from a single failed test.
+
+
+## Lessons Learned
+
+The home network redesign provided an opportunity to apply theoretical networking knowledge to physical infrastructure and develop a deeper understanding of network implementation, troubleshooting, and validation.
+
+### Translating Theory into Practical Implementation
+
+My CCNA preparation provided a foundation in networking concepts through Cisco IOS CLI and Cisco Packet Tracer.
+
+Implementing these concepts using physical TP-Link networking equipment demonstrated that configuration methods may differ between vendors, while the underlying networking principles remain applicable.
+
+Understanding the purpose of a configuration is more important than simply memorizing commands or configuration procedures.
+
+### Network Planning and Scalability
+
+Planning VLAN assignments, IPv4 addressing, subnet capacity, and device roles before implementation helped establish a more organized network architecture.
+
+I learned to consider both current network requirements and potential expansion when selecting subnet sizes and assigning network resources.
+
+A structured addressing scheme also makes network identification, troubleshooting, and future configuration changes easier to manage.
+
+### VLAN Segmentation and Access Control
+
+VLAN segmentation and access control serve different but complementary purposes.
+
+VLANs establish separate Layer 2 broadcast domains, while routing and access control policies determine how traffic can communicate between network segments.
+
+I also learned that network segmentation alone does not guarantee security isolation. Router-local services, wireless guest restrictions, endpoint firewalls, and traffic direction must also be considered.
+
+### Systematic Network Troubleshooting
+
+The configuration and validation process reinforced the importance of investigating connectivity problems systematically.
+
+Starting with physical connectivity, verifying IP addressing, identifying operational services, and reviewing access control policies helped narrow down potential causes.
+
+I learned that an unsuccessful connectivity test does not automatically indicate a routing, VLAN, or ACL problem.
+
+Different network components and endpoint configurations can produce similar symptoms.
+
+### Configuration Verification and Functional Validation
+
+A configuration that appears correct does not necessarily produce the intended operational behavior.
+
+The incorrect IoT-to-Guest ACL policy and the initially accessible ER605 management service demonstrated the importance of reviewing actual configuration parameters and performing functional connectivity tests.
+
+Establishing working connectivity baselines and repeating tests after corrective actions improved the reliability of the validation results.
+
+### Network Security and Testing Limitations
+
+The project demonstrated that multiple security mechanisms can influence the same connectivity test.
+
+The combined ER605 ACL and EAP610 Guest Network configuration limited my ability to independently establish the contribution of each mechanism during certain restriction tests.
+
+I learned the importance of distinguishing confirmed findings, suspected causes, and inconclusive results rather than making assumptions based on incomplete evidence.
+
+### Configuration Management and Recovery
+
+Losing management access to the switch and access point highlighted the importance of maintaining an accessible recovery path when modifying infrastructure settings.
+
+The temporary Windows Firewall rule also demonstrated the importance of verifying configuration changes, maintaining awareness of active test conditions, and removing temporary exceptions after testing.
+
+Maintaining configuration backups and performing controlled configuration changes can reduce the operational impact of configuration errors.
+
+### Technical Documentation
+
+Documenting the network architecture, configuration decisions, troubleshooting incidents, and validation results helped me develop a more structured approach to technical documentation.
+
+I learned to distinguish between implemented configurations, verified operational behavior, outstanding validation requirements, and planned improvements.
+
+Supporting technical claims with actual configuration screenshots and connectivity test results improves the reliability and usefulness of the documentation.
+
+### Overall Learning Outcome
+
+This project strengthened my practical understanding of networking fundamentals and their application to physical network infrastructure.
+
+It also helped me develop skills in network planning, VLAN implementation, IPv4 addressing, DHCP configuration, wireless segmentation, access control, connectivity testing, and systematic troubleshooting.
+
+The experience established a foundation for further development in network operations, infrastructure support, network monitoring, and home lab expansion.
+
+
+## Future Improvements
+
+Although the core network redesign has been implemented and validated, several opportunities remain to improve network coverage, security, scalability, reliability, and operational visibility.
+
+The following improvements represent planned expansions and potential future enhancements rather than completed implementations.
+
+### Physical Network Expansion
+
+I plan to expand the existing physical network infrastructure to improve wireless coverage and accommodate additional wired and wireless devices.
+
+The planned expansion includes:
+
+- Installing an additional indoor access point on the first floor (`AP-1F-Indoor`).
+- Installing an outdoor access point (`AP-Outdoor`).
+- Adding a VLAN-capable switch on the second floor.
+- Repurposing the existing second-floor access point Ethernet connection as an uplink to the additional switch.
+- Connecting the existing EAP610 through the additional switch.
+- Extending the existing VLAN architecture to the additional infrastructure.
+
+Before implementation, I will need to evaluate switch port availability, PoE requirements, uplink capacity, and wireless access point placement.
+
+### Management Network Security
+
+The current configuration restricts the tested infrastructure management services from the IoT and Guest networks while maintaining management access from HomeUsers.
+
+Potential improvements include:
+
+- Restricting infrastructure management access to designated administrative devices or the dedicated Management VLAN.
+- Reviewing management access from the Servers and initial configuration networks.
+- Maintaining a documented wired management recovery path.
+- Evaluating infrastructure equipment that supports encrypted management communication where HTTP-only management remains a limitation.
+
+These improvements would further reduce unnecessary exposure of infrastructure management services.
+
+### Access Control Improvements
+
+Further access control validation could provide a more comprehensive understanding of the implemented security policies.
+
+Potential improvements include:
+
+- Independently validating the IoT-to-Guest restriction under controlled test conditions.
+- Evaluating the individual contribution of the ER605 ACLs and EAP610 Guest Network feature.
+- Testing representative TCP, UDP, and ICMP traffic across additional endpoints.
+- Evaluating the behavior of individual ACL connection states.
+- Reviewing IPv6 addressing and access control requirements.
+- Evaluating same-VLAN client isolation where appropriate.
+
+Any temporary changes introduced for testing should be controlled, documented, and reverted after validation.
+
+### Network Monitoring and Alerting
+
+I plan to explore centralized network monitoring using the existing home lab server.
+
+Potential monitoring capabilities include:
+
+- Network device availability monitoring.
+- ICMP reachability and response time monitoring.
+- Packet loss monitoring.
+- SNMP-based monitoring where supported by the equipment.
+- WAN availability and failover monitoring.
+- Infrastructure resource utilization monitoring where available.
+- Centralized dashboards and alert notifications.
+- Historical network performance analysis.
+
+The objective is to improve network visibility and develop practical experience in proactive monitoring, fault detection, and incident investigation.
+
+### Dual-WAN Reliability and Performance Validation
+
+The current dual-WAN validation confirmed successful outbound network path changes during physical WAN disconnection and reconnection.
+
+Additional testing could include:
+
+- Measuring WAN failover and failback duration.
+- Measuring packet loss during WAN transitions.
+- Evaluating the continuity of existing network sessions.
+- Simulating upstream ISP service failure while the physical WAN connection remains active.
+- Comparing latency, throughput, and connection stability between both ISP connections.
+- Reviewing WAN address persistence and upstream DHCP reservation options.
+
+These tests would provide a more quantitative understanding of the dual-WAN configuration and its operational limitations.
+
+### Wireless Network Optimization
+
+As the wireless infrastructure expands, additional validation could be performed to evaluate wireless performance and coverage.
+
+Potential improvements include:
+
+- Measuring wireless signal strength across different areas.
+- Identifying coverage gaps and potential sources of interference.
+- Reviewing wireless channel allocation and channel width.
+- Measuring wireless throughput.
+- Evaluating client roaming between access points.
+- Validating SSID-to-VLAN mappings across the expanded infrastructure.
+
+The objective is to improve wireless coverage and connection consistency while maintaining the existing network segmentation.
+
+### IP Address Management
+
+The current IPv4 addressing design provides dedicated subnets and DHCP pools based on estimated network requirements.
+
+Future improvements could include:
+
+- Maintaining a centralized inventory of assigned IP addresses.
+- Documenting DHCP reservations and their associated devices.
+- Monitoring subnet utilization and available address capacity.
+- Validating DHCP reservation persistence following lease renewal and device restart.
+- Reviewing subnet capacity before adding additional devices and services.
+
+This would support more consistent address management and future network expansion.
+
+### Configuration Backup and Recovery
+
+Configuration backups have been created for the existing network infrastructure, but controlled restoration has not yet been validated.
+
+Potential improvements include:
+
+- Maintaining dated configuration backups.
+- Recording configuration changes and associated reasons.
+- Storing backup files securely.
+- Establishing a documented configuration recovery procedure.
+- Performing controlled backup restoration tests.
+- Maintaining an updated record of physical connections and switch port assignments.
+
+These practices would improve configuration recoverability and reduce the operational impact of configuration errors or equipment replacement.
+
+### Home Lab Integration
+
+The Servers VLAN provides a dedicated network segment for the existing Proxmox home lab environment.
+
+Future integration opportunities include:
+
+- Centralized network monitoring.
+- Centralized log collection.
+- Infrastructure and network service monitoring.
+- Network incident simulation.
+- Service availability and connectivity testing.
+- Additional Linux and Windows Server workloads.
+- Evaluation of internal service access requirements and corresponding access control policies.
+
+These activities would extend the existing network infrastructure into a broader environment for developing practical network operations and IT infrastructure skills.
+
+### Future Improvement Priorities
+
+| Improvement Area | Priority | Status |
+|---|---|---|
+| Management access restrictions | High | Proposed |
+| Additional access control validation | High | Proposed |
+| Configuration backup and recovery testing | High | Proposed |
+| Network monitoring and alerting | High | Planned enhancement |
+| Dual-WAN reliability measurement | Medium | Proposed |
+| Physical network expansion | Medium | Planned |
+| Wireless coverage and performance optimization | Medium | Proposed |
+| IP address management | Medium | Proposed |
+| Additional home lab integration | Medium | Ongoing development |
+
+### Project Conclusion
+
+This project represents the practical evolution of my home network from a basic flat LAN with dual-WAN redundancy into a structured, VLAN-based network infrastructure.
+
+By applying the networking concepts acquired during my CCNA studies, I implemented dedicated network segments, structured IPv4 addressing, DHCP services, IEEE 802.1Q VLAN configuration, wireless VLAN mapping, and access control policies using physical networking equipment.
+
+The implementation and subsequent validation provided practical experience in network design, configuration, troubleshooting, security policy verification, and technical documentation.
+
+While additional validation and improvements remain necessary, the current infrastructure establishes a foundation for continued learning in network operations, infrastructure support, network monitoring, virtualization, and network security.
